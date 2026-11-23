@@ -39,7 +39,7 @@ const MenuItem = forwardRef(function MenuItem({ href, text, i }, ref) {
   }));
 
   return (
-    <TransitionLink href={href}>
+    <TransitionLink href={href} onSameRoute={() => emitter.emit(events.MENU_CLOSE)}>
       <AnimatedHoverText
         ref={hoverText}
         enabled={false}

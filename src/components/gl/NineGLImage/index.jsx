@@ -32,7 +32,7 @@ import {
   mapRange,
 } from "@/lib/gl/shaderChunks";
 import { useImageAsTexture } from "@/lib/gl/useImageAsTexture";
-import { useVideoAsTexture } from "@/lib/gl/useVideoAsTexture";
+import { useVideoAsTexture, getTextureVideo } from "@/lib/gl/useVideoAsTexture";
 import { playVideo, pauseVideo } from "@/lib/playVideo";
 import useAnimation from "@/hooks/useAnimation";
 import { EASE_CUSTOM_4 } from "@/lib/easing";
@@ -51,7 +51,7 @@ function toSize(value) {
 
 /** The uploaded source is authoritative; CMS dimensions are a fallback. */
 function resolveImageSize(tex, fallbackW, fallbackH) {
-  const el = tex?.source?.data || tex?.image;
+  const el = getTextureVideo(tex);
   return [
     toSize(el?.naturalWidth) ||
       toSize(el?.videoWidth) ||
@@ -247,7 +247,7 @@ const NineGLImageImpl = forwardRef(function NineGLImageImpl(
   }, [built, hide, isInUpActive]);
 
   function resetAndPlayVideo(currentTexture) {
-    const el = currentTexture?.source?.data || currentTexture?.image;
+    const el = getTextureVideo(currentTexture);
     if (!el?.play) return;
     el.currentTime = 0;
     playVideo(el);
@@ -291,9 +291,9 @@ const NineGLImageImpl = forwardRef(function NineGLImageImpl(
     getGroup: () => group.current,
     visible: () => visible.current,
     playVideo: () => resetAndPlayVideo(tMap),
-    stopVideo: () => pauseVideo(tMap?.source?.data || tMap?.image),
+    stopVideo: () => pauseVideo(getTextureVideo(tMap)),
     seekVideo: (time) => {
-      const el = tMap?.source?.data || tMap?.image;
+      const el = getTextureVideo(tMap);
       if (el) el.currentTime = time;
     },
     triggerPointerOver: () => handlePointerOver(null, true),

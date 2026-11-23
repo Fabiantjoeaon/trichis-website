@@ -467,7 +467,7 @@
   font-family: "SG Grotesk", sans-serif;
   font-size: calc(150rem * var(--menuItemScale));
   line-height: 1.2;
-  font-weight: 300;
+  font-weight: var(--font-weight-title);
   white-space: nowrap;
   margin-bottom: calc(40rem * var(--menuItemScale));
 }
@@ -554,7 +554,7 @@
   font-family: "SG Grotesk", sans-serif;
   font-size: 249rem;
   line-height: 1.2;
-  font-weight: 300;
+  font-weight: var(--font-weight-title);
   letter-spacing: -0.005em;
   color: #f0ece1;
 }
@@ -734,7 +734,7 @@
   font-family: "SG Grotesk", sans-serif;
   font-size: 80rem;
   line-height: 1.1;
-  font-weight: 300;
+  font-weight: var(--font-weight-title);
   max-width: 800rem;
 }
 
@@ -746,7 +746,7 @@
 }
 
 .cta-footer h3 strong {
-  font-weight: 300;
+  font-weight: var(--font-weight-title);
   font-size: inherit;
   line-height: inherit;
 }
@@ -781,7 +781,7 @@
   font-family: "SG Grotesk", sans-serif;
   font-size: 500rem;
   line-height: 1;
-  font-weight: 300;
+  font-weight: var(--font-weight-title);
   color: var(--color-menuText);
   position: absolute;
   margin-right: var(--basePadding);

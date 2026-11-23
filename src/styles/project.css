@@ -15,7 +15,7 @@
 .project-page .project-header { display: grid; grid-template-columns: 1.1fr .9fr; gap: 12%; padding-top: clamp(32px, 4vw, 72px); padding-bottom: clamp(40px, 5vw, 90px); }
 .project-page .project-header__title { margin: 0; min-width: 0; }
 .project-page .project-header.is-project .project-header__copy { margin: 0; min-width: 0; }
-.project-page .project-header h1 { color: var(--color-text); font-size: clamp(42px, 6.5vw, 116px); line-height: 1.08; font-weight: 300; text-align: left; overflow-wrap: anywhere; }
+.project-page .project-header h1 { color: var(--color-text); font-size: clamp(42px, 6.5vw, 116px); line-height: 1.08; font-weight: var(--font-weight-title); text-align: left; overflow-wrap: anywhere; }
 .project-page .project-header p, .project-page .project-header h6 { max-width: none; font-size: clamp(16px, 1.4vw, 24px); line-height: 1.4; }
 .project-page .project-header__copy > * + * { margin-top: 20px; }
 .project-page .column-row-wrap { --column-gap: clamp(24px, 4vw, 72px); gap: var(--column-gap); margin-block: clamp(32px, 4vw, 72px); }

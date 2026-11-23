@@ -40,6 +40,7 @@ export const TransitionLink = ({
   children,
   enabled = true,
   className = "",
+  onSameRoute,
   ...props
 }) => {
   // SSR + first client paint must match; resolve same-route after mount.
@@ -72,18 +73,24 @@ export const TransitionLink = ({
   const handleClick = async (e) => {
     if (e.type === "keydown" && e.key !== "Enter") return;
     e.preventDefault();
+    if (isSameRoute && onSameRoute) {
+      onSameRoute(e);
+      return;
+    }
     if (shouldStartAnimation(e)) await handleRouteChange(href);
   };
 
   if (!enabled) return <>{children}</>;
+
+  const inert = isSameRoute && !onSameRoute;
 
   return (
     <a
       href={href}
       className={className}
       style={{
-        cursor: isSameRoute ? "default" : "pointer",
-        pointerEvents: isSameRoute ? "none" : "auto",
+        cursor: inert ? "default" : "pointer",
+        pointerEvents: inert ? "none" : "auto",
       }}
       onClick={handleClick}
       onKeyDown={handleClick}

@@ -194,12 +194,12 @@
 }
 
 .home-more h3 {
-  font-weight: 300;
+  font-weight: var(--font-weight-title);
 }
 
 .home-more h3 strong {
   font-size: inherit;
-  font-weight: 300;
+  font-weight: var(--font-weight-title);
   line-height: inherit;
 }
 
@@ -245,7 +245,7 @@
 
 .home-showreel h3 {
   color: #d0d0d0;
-  font-weight: 300;
+  font-weight: var(--font-weight-title);
   position: relative;
   z-index: 1;
 }
@@ -375,12 +375,12 @@
 
 .form-section__title-wrap h3 {
   position: relative;
-  font-weight: 300;
+  font-weight: var(--font-weight-title);
   max-width: 800rem;
 }
 
 .form-section__title-wrap h3 strong {
-  font-weight: 300;
+  font-weight: var(--font-weight-title);
   font-size: inherit;
 }
 
@@ -1133,14 +1133,13 @@
 .about-team__name {
   font-size: 50rem;
   line-height: 1.2;
-  font-weight: 400;
+  font-weight: 300;
 }
 
 .about-team__role {
   font-size: 32rem;
   line-height: 1.4;
   font-weight: 300;
-  text-transform: uppercase;
 }
 
 .what-we-do-expertises {
@@ -1235,7 +1234,7 @@
 }
 
 .service-page-hero__header {
-  font-weight: 300;
+  font-weight: var(--font-weight-title);
   max-width: unset;
 }
 

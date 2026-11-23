@@ -270,6 +270,7 @@ html {
 :root {
   --font-sans: "SG Grotesk", sans-serif;
   --font-display: "AG Book Stencil", sans-serif;
+  --font-weight-title: 200;
 
   /* light theme */
   --color-background: #f0ece1;
@@ -563,21 +564,21 @@ span {
     font-family: "SG Grotesk", sans-serif;
     font-size: 400rem;
     line-height: 1;
-    font-weight: 300;
+    font-weight: var(--font-weight-title);
   }
 
   .t-heading1 {
     font-family: "SG Grotesk", sans-serif;
     font-size: 220rem;
     line-height: 1;
-    font-weight: 300;
+    font-weight: var(--font-weight-title);
   }
 
   .t-heading2 {
     font-family: "SG Grotesk", sans-serif;
     font-size: 100rem;
     line-height: 1;
-    font-weight: 300;
+    font-weight: var(--font-weight-title);
   }
 
   /* Scrolling text */
@@ -585,7 +586,7 @@ span {
     font-family: "SG Grotesk", sans-serif;
     font-size: 80rem;
     line-height: 1.1;
-    font-weight: 300;
+    font-weight: var(--font-weight-title);
   }
 
   /* Menu text */
@@ -600,7 +601,7 @@ span {
     font-family: "SG Grotesk", sans-serif;
     font-size: 250rem;
     line-height: 1;
-    font-weight: 300;
+    font-weight: var(--font-weight-title);
   }
 
   /* Section titles */
@@ -615,7 +616,7 @@ span {
     font-family: "SG Grotesk", sans-serif;
     font-size: 500rem;
     line-height: 1;
-    font-weight: 300;
+    font-weight: var(--font-weight-title);
   }
 
   .t-what-we-do-mobile-slider {
@@ -658,7 +659,6 @@ span {
     font-size: 25rem;
     line-height: 1.4;
     font-weight: 300;
-    text-transform: uppercase;
   }
 
   .t-mono-medium {
@@ -666,7 +666,6 @@ span {
     font-size: 80rem;
     line-height: 1.4;
     font-weight: 300;
-    text-transform: uppercase;
   }
 
   .t-li {
@@ -680,7 +679,7 @@ span {
     font-family: "SG Grotesk", sans-serif;
     font-size: 150rem;
     line-height: 1.2;
-    font-weight: 300;
+    font-weight: var(--font-weight-title);
   }
 
   .t-menu-mono {
@@ -693,14 +692,14 @@ span {
   .t-project-number {
     font-family: "SG Grotesk", sans-serif;
     font-size: 160rem;
-    font-weight: 300;
+    font-weight: var(--font-weight-title);
   }
 
   .t-floating-title {
     font-family: "SG Grotesk", sans-serif;
     font-size: 260rem;
     line-height: 1;
-    font-weight: 300;
+    font-weight: var(--font-weight-title);
   }
 
   .t-projects-title,
@@ -708,21 +707,21 @@ span {
     font-family: "SG Grotesk", sans-serif;
     font-size: 80rem;
     line-height: 1.2;
-    font-weight: 300;
+    font-weight: var(--font-weight-title);
   }
 
   .t-hero-text {
     font-family: "SG Grotesk", sans-serif;
     font-size: 180rem;
     line-height: 1.1;
-    font-weight: 300;
+    font-weight: var(--font-weight-title);
   }
 
   .t-glass-card-number {
     font-family: "SG Grotesk", sans-serif;
     font-size: 100rem;
     line-height: 1.1;
-    font-weight: 300;
+    font-weight: var(--font-weight-title);
   }
 
   .t-glass-card-title {
@@ -743,7 +742,7 @@ span {
     font-family: "SG Grotesk", sans-serif;
     font-size: 700rem;
     line-height: 1;
-    font-weight: 300;
+    font-weight: var(--font-weight-title);
   }
 
   .t-service-hero-subtitle {
@@ -829,7 +828,7 @@ h1 {
   font-family: "SG Grotesk", sans-serif;
   font-size: 220rem;
   line-height: 1;
-  font-weight: 300;
+  font-weight: var(--font-weight-title);
   color: var(--color-text);
 }
 
@@ -837,7 +836,7 @@ h2 {
   font-family: "SG Grotesk", sans-serif;
   font-size: 100rem;
   line-height: 1;
-  font-weight: 300;
+  font-weight: var(--font-weight-title);
   color: var(--color-text);
 }
 
@@ -845,7 +844,7 @@ h3 {
   font-family: "SG Grotesk", sans-serif;
   font-size: 80rem;
   line-height: 1.1;
-  font-weight: 300;
+  font-weight: var(--font-weight-title);
   color: var(--color-text);
 }
 
@@ -861,7 +860,7 @@ h5 {
   font-family: "SG Grotesk", sans-serif;
   font-size: 250rem;
   line-height: 1;
-  font-weight: 300;
+  font-weight: var(--font-weight-title);
   color: var(--color-text);
 }
 
@@ -902,6 +901,5 @@ strong {
   font-size: 25rem;
   line-height: 1.4;
   font-weight: 300;
-  text-transform: uppercase;
   color: var(--color-text);
 }

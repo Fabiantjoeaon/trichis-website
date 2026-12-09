@@ -31,9 +31,13 @@ const charClippedOutAnimation = () => ({
   },
 });
 
+// The char mask overflows its box so descenders show; a layer parked one full
+// line away would still leak its j/g tails into view.
+const CHAR_PARKED = "130%";
+
 const charDoubleClippedInAnimation = (params) => ({
   double: {
-    y: "-100%",
+    y: `-${CHAR_PARKED}`,
     ease: params.ease || EASE_CUSTOM_4,
     duration: params.duration || 1,
     stagger: 0.02,
@@ -50,7 +54,7 @@ const charDoubleClippedInAnimation = (params) => ({
 
 const charDoubleClippedHoverInAnimation = (params) => ({
   original: {
-    y: "-100%",
+    y: `-${CHAR_PARKED}`,
     ease: params.ease ?? EASE_CUSTOM_3,
     duration: params.duration ?? 0.4,
     stagger: 0.005,
@@ -73,7 +77,7 @@ const charDoubleClippedHoverOutAnimation = (params) => ({
     delay: params?.delay ?? 0,
   },
   double: {
-    y: "100%",
+    y: CHAR_PARKED,
     ease: params.ease ?? EASE_CUSTOM_3,
     duration: params.duration ?? 0.4,
   },
@@ -178,12 +182,12 @@ const _animations = {
   },
   charDoubleClipped: {
     set: {
-      original: { y: "100%", opacity: 1 },
-      double: { y: "100%", opacity: 1 },
+      original: { y: CHAR_PARKED, opacity: 1 },
+      double: { y: CHAR_PARKED, opacity: 1 },
     },
     setHover: {
       original: { y: "0%" },
-      double: { y: "100%" },
+      double: { y: CHAR_PARKED },
     },
     in: charDoubleClippedInAnimation,
     out: (params) => fadeOutAndMoveUpAnimation(params, "chars"),

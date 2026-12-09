@@ -28,8 +28,7 @@ add_action('acf/init', function () {
                 'instructions'  => 'Which route on the website this page powers.',
                 'wrapper'       => ['width' => '50'],
             ],
-            trichis_media_group('field_page_cover', 'cover', 'Cover media'),
-            trichis_media_group('field_page_mobile_cover', 'mobile_cover', 'Mobile cover media'),
+            ...trichis_media_pair('field_page_cover', 'cover', 'Header media'),
             trichis_page_blocks_field('page', trichis_blocks_for_context('page')),
         ],
         'location' => [[

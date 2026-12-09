@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { UseCanvas } from "@/components/gl";
-import ProjectsScene from "@/components/gl/Projects/ProjectsScene";
+import { lazy, Suspense, useEffect, useRef } from "react";
+import UseCanvas from "@/components/gl/UseCanvas";
 import { TransitionLink } from "@/components/ui/TransitionLink";
 import useEvent from "@/hooks/useEvent";
 import { events } from "@/lib/events";
 import emitter from "@/lib/emitter";
+
+const ProjectsScene = lazy(() => import("@/components/gl/Projects/ProjectsScene"));
 
 function ProjectCard({ project, index, cardRef }) {
   const cover = project.featuredImage || project.coverImage;
@@ -77,7 +78,9 @@ export default function ProjectsGrid({ projects = [] }) {
   return (
     <section ref={track} className="projects-grid relative w-full">
       <UseCanvas id="projects-scene">
-        <ProjectsScene />
+        <Suspense fallback={null}>
+          <ProjectsScene />
+        </Suspense>
       </UseCanvas>
 
       <div className="inner-width relative z-[1]">

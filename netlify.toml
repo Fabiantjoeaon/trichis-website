@@ -16,3 +16,14 @@
   to = "https://pub-6d1ccefa62e04dcf8d87eb9cf388173b.r2.dev/:splat"
   status = 200
   force = true
+
+# Build output is content-hashed, so a URL never changes contents.
+[[headers]]
+  for = "/_astro/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/fonts/*"
+  [headers.values]
+    Cache-Control = "public, max-age=2592000"

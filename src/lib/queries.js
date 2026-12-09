@@ -20,6 +20,11 @@ const MEDIA = /* GraphQL */ `
     mediaDetails {
       width
       height
+      sizes {
+        sourceUrl
+        width
+        height
+      }
     }
   }
 `;
@@ -96,6 +101,7 @@ function blockFragments(prefix, blocks, hasField = () => true) {
           width
           mobileWidth
           ${media("media")}
+          ${hasField(`${prefix}Columns`, "darkMedia") ? `darkMedia { ${MEDIA} }` : ""}
           text
           align
           ${hasField(`${prefix}Columns`, "textAlign") ? "textAlign" : ""}
@@ -164,7 +170,6 @@ function blockFragments(prefix, blocks, hasField = () => true) {
     `,
     home_who_we_are: `
       ... on ${prefix}HomeWhoWeAreLayout {
-        ${hasField(`${prefix}HomeWhoWeAreLayout`, "glyphMedia") ? `glyphMedia { ${MEDIA} }` : ""}
         sectionTitle
         body
       }

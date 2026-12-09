@@ -27,7 +27,7 @@ function trichis_media_group(string $key, string $name, string $label): array {
         'return_format' => 'array',
         'library'       => 'all',
         'mime_types'    => TRICHIS_MEDIA_MIME_TYPES,
-        'instructions'  => 'Image or video from the media library.',
+        'instructions'  => 'Image or video from the media library. Videos: MP4 (H.264), max 1080px wide, ideally under 10 MB — large files stall while loading.',
     ];
 }
 

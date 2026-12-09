@@ -1,8 +1,9 @@
-import { useRef } from "react";
-import { UseCanvas } from "@/components/gl";
-import ProjectsScene from "@/components/gl/Projects/ProjectsScene";
+import { lazy, Suspense, useRef } from "react";
+import UseCanvas from "@/components/gl/UseCanvas";
 import { Project } from "@/components/Project";
 import usePageEnter from "@/hooks/usePageEnter";
+
+const ProjectsScene = lazy(() => import("@/components/gl/Projects/ProjectsScene"));
 
 /**
  * Projects list (nine-ca ProjectsBasicView) + TSL dotted background.
@@ -19,7 +20,9 @@ export default function ProjectsBasicView({ projects = [] }) {
   return (
     <section className="projects-basic">
       <UseCanvas id="projects-scene">
-        <ProjectsScene />
+        <Suspense fallback={null}>
+          <ProjectsScene />
+        </Suspense>
       </UseCanvas>
 
       <div className="projects-basic__grid inner-width">

@@ -22,7 +22,6 @@ import {
 // Detect these additions once per process; all content still comes from WP.
 const contentTypes = [
   "PageBuilderPageBlocksHomeHeroLayout",
-  "PageBuilderPageBlocksHomeWhoWeAreLayout",
   "PageBuilderPageBlocksHomeWhatWeDoLayout",
   "PageBuilderPageBlocksHomeWhatWeveCreatedLayout",
   "PageBuilderPageBlocksHowWeDoItLayout",
@@ -64,17 +63,34 @@ function mediaPx(value) {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+// WordPress' generated sizes that keep the original's proportions (so not
+// the square thumbnail crop), smallest first, ending with the original.
+function mapSrcSet(url, width, height, sizes) {
+  if (!width || !height || !sizes?.length) return null;
+  const candidates = sizes
+    .map((size) => ({ url: size.sourceUrl, width: mediaPx(size.width), height: mediaPx(size.height) }))
+    .filter((size) => size.url && size.width && size.height && size.width < width
+      && Math.abs(size.width / size.height - width / height) < 0.02)
+    .sort((a, b) => a.width - b.width)
+    .map(({ url, width }) => ({ url, width }));
+  return candidates.length ? [...candidates, { url, width }] : null;
+}
+
 function mapMedia(media) {
   const node = media?.node ?? media;
   if (!node || typeof node !== "object") return null;
   const url = node.sourceUrl || node.mediaItemUrl || node.url;
   if (!url) return null;
+  const width = mediaPx(node.mediaDetails?.width ?? node.width);
+  const height = mediaPx(node.mediaDetails?.height ?? node.height);
+  const isVideo = isVideoMedia(node.mimeType, url);
   return {
     url,
     alt: node.altText || node.alt || null,
-    width: mediaPx(node.mediaDetails?.width ?? node.width),
-    height: mediaPx(node.mediaDetails?.height ?? node.height),
-    isVideo: isVideoMedia(node.mimeType, url),
+    width,
+    height,
+    isVideo,
+    srcSet: isVideo || /\.gif(\?|$)/i.test(url) ? null : mapSrcSet(url, width, height, node.mediaDetails?.sizes),
   };
 }
 
@@ -98,6 +114,7 @@ function mapColumn(col) {
     return {
       __typename: "ImagecolumnRecord",
       image: mapResponsiveMedia(col, "media"),
+      darkImage: mapMedia(col.darkMedia),
       width: col.width,
       mobileWidth: col.mobileWidth,
     };
@@ -205,7 +222,7 @@ function mapBlock(typename, block) {
         media: mapResponsiveMedia(block, "media"),
       };
     case "HomewhoweareRecord":
-      return { sectionTitle: block.sectionTitle, body: block.body, glyphMedia: mapMedia(block.glyphMedia) };
+      return { sectionTitle: block.sectionTitle, body: block.body };
     case "HomewhatwedoRecord":
       return {
         glyphMedia: mapMedia(block.glyphMedia),

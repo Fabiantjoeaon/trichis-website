@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  lazy,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -7,7 +8,6 @@ import {
   useRef,
 } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useVideoTexture } from "@react-three/drei";
 import {
   MeshBasicNodeMaterial,
   Vector2,
@@ -40,6 +40,8 @@ import { lerp, map } from "@/lib/math";
 import { mouseState } from "@/lib/mouse";
 import { useGlobalStore } from "@/stores/global";
 import NineGLImageOverlay from "./NineGLImageOverlay";
+
+const WithStreamingTexture = lazy(() => import("./StreamingTexture"));
 
 const sharedGeometry = new PlaneGeometry(1, 1, 1, 1);
 const _local = new Vector3();
@@ -246,6 +248,15 @@ const NineGLImageImpl = forwardRef(function NineGLImageImpl(
     if (mesh.current && !hide) mesh.current.visible = visible.current;
   }, [built, hide, isInUpActive]);
 
+  // Offscreen clips would otherwise keep decoding and compete for bandwidth
+  // with the ones in view.
+  useEffect(() => {
+    const el = getTextureVideo(tMap);
+    if (!el?.play || !hasAnimatedIn.current) return;
+    if (inViewport) playVideo(el);
+    else pauseVideo(el);
+  }, [inViewport, tMap]);
+
   function resetAndPlayVideo(currentTexture) {
     const el = getTextureVideo(currentTexture);
     if (!el?.play) return;
@@ -355,12 +366,6 @@ function WithVideoTexture({ imgRef, src, children }) {
   return texture ? children(texture) : null;
 }
 
-// Retain the existing HLS adapter for CMS streaming sources. Ordinary video
-// files share their DOM tracker instead of downloading into a second video.
-function WithStreamingTexture({ src, children }) {
-  const texture = useVideoTexture(src, { crossOrigin: "anonymous", unsuspend: "canplay" });
-  return children(texture);
-}
 
 function WithImageRefTexture({ imgRef, src, children }) {
   const texture = useImageAsTexture(imgRef, src);

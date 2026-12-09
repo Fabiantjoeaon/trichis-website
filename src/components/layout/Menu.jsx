@@ -109,6 +109,18 @@ export default memo(function Menu({ settings = {} }) {
     }
   }
 
+  function fitLinks() {
+    const links = menuLinks.current;
+    if (!links?.clientWidth) return;
+    links.style.setProperty("--menuFit", 1);
+    const range = document.createRange();
+    const widest = Math.max(0, ...[...links.querySelectorAll(".animated-hover-text h2:not(.bold-text)")].map((el) => {
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect().width;
+    }));
+    if (widest > links.clientWidth) links.style.setProperty("--menuFit", links.clientWidth / widest);
+  }
+
   function hide() {
     useGlobalStore.setState({ menuOpen: false });
     if (wrapper.current) wrapper.current.style.display = "none";
@@ -120,6 +132,7 @@ export default memo(function Menu({ settings = {} }) {
     useGlobalStore.setState({ menuOpen: true });
     emitter.emit(events.GL_BACKGROUND_IN);
     if (wrapper.current) wrapper.current.style.display = "flex";
+    fitLinks();
     menuLinks.current?.classList.remove("inactive");
     animateIn();
   });
@@ -143,6 +156,7 @@ export default memo(function Menu({ settings = {} }) {
       const windowWidth = window.innerWidth;
       const multiplier = windowWidth < MAX_WIDTH ? 8 : 2;
       wrapper.current?.style.setProperty("--menuWidthMultiplier", multiplier);
+      fitLinks();
     };
     applyWidth();
     window.addEventListener("resize", applyWidth);

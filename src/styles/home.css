@@ -73,12 +73,6 @@
 }
 .home-story__heading {
   position: relative;
-  padding-right: 25%;
-  min-height: var(--glyph-base-size);
-}
-.home-story__glyph {
-  right: 0;
-  top: -8%;
 }
 .home-services {
   padding-top: 4.5%;
@@ -464,9 +458,6 @@
   }
   .home-story__heading {
     max-width: 310px;
-  }
-  .home-story__glyph {
-    right: 0;
   }
   .home-services__intro {
     margin: 28px 0;

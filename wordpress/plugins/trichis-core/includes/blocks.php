@@ -291,6 +291,14 @@ function trichis_block_column_row(string $ctx): array {
                         'wrapper' => ['width' => '35'],
                     ]),
                     ...trichis_media_pair("field_{$ctx}_blk_column_row_media", 'media', 'Media'),
+                    array_merge(trichis_block_media($ctx, 'column_row', 'dark_media', 'Media (dark mode)'), [
+                        'instructions'      => 'Optional. Shown instead of the media above when a visitor switches to dark mode, e.g. a white version of a logo.',
+                        'conditional_logic' => [[[
+                            'field'    => "field_{$ctx}_blk_column_row_column_type",
+                            'operator' => '==',
+                            'value'    => 'image',
+                        ]]],
+                    ]),
                     trichis_bf($ctx, 'column_row', 'text', [
                         'label'             => 'Text',
                         'type'              => 'wysiwyg',
@@ -603,8 +611,7 @@ function trichis_block_home_hero(string $ctx): array {
                 'default_value' => 1,
                 'instructions' => 'Fill the screen below the navigation. Disable for an inset hero.',
             ]),
-            trichis_block_media($ctx, 'home_hero', 'media', 'Media (desktop)'),
-            trichis_block_media($ctx, 'home_hero', 'mobile_media', 'Media (mobile)'),
+            ...trichis_block_media_pair($ctx, 'home_hero', 'media', 'Header media'),
         ],
     ];
 }
@@ -616,7 +623,6 @@ function trichis_block_home_who_we_are(string $ctx): array {
         'label'      => 'Who We Are',
         'display'    => 'block',
         'sub_fields' => [
-            trichis_block_glyph($ctx, 'home_who_we_are'),
             trichis_bf($ctx, 'home_who_we_are', 'section_title', [
                 'label'   => 'Section title',
                 'type'    => 'text',

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import Hls from "hls.js";
 import BorderedIcon from "@/components/ui/BorderedIcon";
 import emitter from "@/lib/emitter";
 import useEvent from "@/hooks/useEvent";
@@ -59,24 +58,32 @@ export default function VideoPlayer() {
 
     destroyHls();
     const isHls = /\.m3u8(\?|$)/i.test(src);
+    let cancelled = false;
+    const playDirect = () => {
+      video.src = src;
+      video.play().catch(() => {});
+    };
 
-    if (isHls && Hls.isSupported()) {
-      const hls = new Hls();
-      hlsRef.current = hls;
-      hls.loadSource(src);
-      hls.attachMedia(video);
-      hls.on(Hls.Events.MANIFEST_PARSED, () => {
-        video.play().catch(() => {});
+    if (isHls && !video.canPlayType("application/vnd.apple.mpegurl")) {
+      import("hls.js").then(({ default: Hls }) => {
+        if (cancelled) return;
+        if (!Hls.isSupported()) return playDirect();
+        const hls = new Hls();
+        hlsRef.current = hls;
+        hls.loadSource(src);
+        hls.attachMedia(video);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          video.play().catch(() => {});
+        });
       });
-    } else if (isHls && video.canPlayType("application/vnd.apple.mpegurl")) {
-      video.src = src;
-      video.play().catch(() => {});
     } else {
-      video.src = src;
-      video.play().catch(() => {});
+      playDirect();
     }
 
-    return () => destroyHls();
+    return () => {
+      cancelled = true;
+      destroyHls();
+    };
   }, [src]);
 
   useEffect(() => {

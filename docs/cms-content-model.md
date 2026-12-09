@@ -76,7 +76,6 @@ The hero uses native DOM image/video rendering and supports separate mobile medi
 
 - `section_title` — heading (Wat heb jij te vertellen)
 - `body` — textarea; blank lines separate paragraphs
-- `glyph_media` — yellow question-mark artwork, positioned beside the heading
 
 #### `home_what_we_do` → `home/HomeWhatWeDo.jsx`
 

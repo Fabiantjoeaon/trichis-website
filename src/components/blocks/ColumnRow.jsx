@@ -49,6 +49,7 @@ export default function ColumnRow({
   isColumnRowAndNeedsMoreSpacingBottom,
 }) {
   const isMobileLayout = useGlobalStore((s) => s.isMobileLayout);
+  const theme = useGlobalStore((s) => s.theme);
   const columns = data?.columns || [];
 
   const hasMultipleColumns = useMemo(() => {
@@ -68,6 +69,7 @@ export default function ColumnRow({
           width: _width,
           mobileWidth: _mobileWidth,
           image: _image,
+          darkImage,
           text,
           ...rest
         } = column;
@@ -84,7 +86,7 @@ export default function ColumnRow({
           ...(isJustTextColumn ? { margin: "250rem 0" } : null),
         };
 
-        const image = pickMedia(_image, isMobileLayout);
+        const image = pickMedia(theme === "dark" && darkImage?.url ? darkImage : _image, isMobileLayout);
         const isVideo = !!image?.isVideo;
 
         return (
@@ -101,6 +103,7 @@ export default function ColumnRow({
                 }
                 isLink={false}
                 src={image.url}
+                srcSet={image.srcSet}
                 alt={image.alt || ""}
                 width={image.width}
                 height={image.height}

@@ -1,7 +1,7 @@
-import { useRef } from "react";
+import { lazy, Suspense, useRef } from "react";
 import UseCanvas from "@/components/gl/UseCanvas";
-import ScrollScene from "@/components/gl/ScrollScene";
-import HeroGrid from "@/components/gl/HeroGrid";
+
+const HeroGridScene = lazy(() => import("@/components/gl/HeroGrid/Scene"));
 
 export default function AboutUsHero({ data }) {
   const track = useRef(null);
@@ -18,15 +18,13 @@ export default function AboutUsHero({ data }) {
         ))}
       </div>
       <UseCanvas id="about-hero-grid">
-        <ScrollScene track={track}>
-          {(props) => (
-            <HeroGrid
-              {...props}
-              brandText={data?.brandText ?? ""}
-              brandMobile={data?.brandMobile ?? ""}
-            />
-          )}
-        </ScrollScene>
+        <Suspense fallback={null}>
+          <HeroGridScene
+            track={track}
+            brandText={data?.brandText ?? ""}
+            brandMobile={data?.brandMobile ?? ""}
+          />
+        </Suspense>
       </UseCanvas>
     </section>
   );

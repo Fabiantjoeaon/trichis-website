@@ -35,11 +35,20 @@ export default function ProjectHero({
     tryAnimateIn();
   });
 
+  const measured = useGlobalStore((s) => s.windowSize.width > 0);
+  const waitForViewport = !!mobileCoverImage?.url && !measured;
   const activeAsset = isMobileLayout ? mobileCoverImage || coverImage : coverImage;
   const src = activeAsset?.url;
   const isVideo = !!activeAsset?.isVideo;
 
   if (!src) return null;
+  if (waitForViewport) {
+    return (
+      <section className="project-hero">
+        <div className="project-hero__spinner visible" />
+      </section>
+    );
+  }
 
   return (
     <section className="project-hero">
@@ -49,6 +58,7 @@ export default function ProjectHero({
         className="project-hero__gl"
         isVideo={isVideo}
         src={src}
+        srcSet={activeAsset?.srcSet}
         width={activeAsset?.width}
         height={activeAsset?.height}
         animateOnScroll={false}

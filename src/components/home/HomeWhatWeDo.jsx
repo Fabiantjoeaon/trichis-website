@@ -6,6 +6,7 @@ import usePageEnter from "@/hooks/usePageEnter";
 import useResponsiveMedia from "@/hooks/useResponsiveMedia";
 import HomeGlyph from "./HomeGlyph";
 import { playVideo, pauseVideo } from "@/lib/playVideo";
+import { srcSetAttr } from "@/lib/normalize";
 
 function ServiceButton({ service, selected, panelId, onSelect }) {
   const label = useRef(null);
@@ -27,18 +28,20 @@ function ServiceButton({ service, selected, panelId, onSelect }) {
   );
 }
 
-function ServiceMedia({ service, active }) {
+function ServiceMedia({ service, active, inView }) {
   const video = useRef(null);
   const media = useResponsiveMedia(service.media);
+  const playing = active && inView;
   useEffect(() => {
     if (!video.current) return;
-    if (active) playVideo(video.current);
+    if (playing) playVideo(video.current);
     else pauseVideo(video.current);
-  }, [active, media?.url]);
+  }, [playing, media?.url]);
   if (!media?.url) return null;
   return media.isVideo ? (
-    <video ref={video} src={media.url} loop muted playsInline preload="metadata" />
-  ) : <img src={media.url} alt={media.alt || service.label} loading="lazy" />;
+    <video ref={video} src={media.url} loop muted playsInline preload={playing ? "auto" : "none"} />
+  ) : <img src={media.url} srcSet={srcSetAttr(media)} sizes="100vw" alt={media.alt || service.label}
+    loading="lazy" decoding="async" />;
 }
 
 function NavArrow({ direction, label, onClick }) {
@@ -65,6 +68,22 @@ export default function HomeWhatWeDo({ data, currentService } = {}) {
     services.findIndex((service) => service.link?.endsWith(`/${currentService}`))));
   const panelId = useId();
   const nav = useRef(null);
+  const panel = useRef(null);
+  const [inView, setInView] = useState(false);
+  const [visited, setVisited] = useState(() => new Set([currIndex]));
+
+  useEffect(() => {
+    setVisited((seen) => (seen.has(currIndex) ? seen : new Set(seen).add(currIndex)));
+  }, [currIndex]);
+
+  useEffect(() => {
+    const element = panel.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting),
+      { rootMargin: "25% 0px" });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   const move = (direction) =>
     setCurrIndex((index) => (index + direction + services.length) % services.length);
@@ -99,17 +118,18 @@ export default function HomeWhatWeDo({ data, currentService } = {}) {
             </div>
             <NavArrow direction={1} label="Next service" onClick={() => move(1)} />
           </div>
-          <div className="home-services__media" id={panelId}>
+          <div className="home-services__media" id={panelId} ref={panel}>
             {services.map((service, index) => {
               const active = index === currIndex;
+              const media = visited.has(index) && <ServiceMedia service={service} active={active} inView={inView} />;
               return (
                 <div key={index} className={`home-services__slide${active ? " is-active" : ""}`}
                   aria-hidden={!active} inert={!active}>
                   {service.link ? (
                     <TransitionLink href={service.link} aria-label={service.label} tabIndex={active ? 0 : -1}>
-                      <ServiceMedia service={service} active={active} />
+                      {media}
                     </TransitionLink>
-                  ) : <ServiceMedia service={service} active={active} />}
+                  ) : media}
                 </div>
               );
             })}

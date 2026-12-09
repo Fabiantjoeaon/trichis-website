@@ -1,7 +1,7 @@
 // Top-level chrome island (port of nine-ca's ClientLayout responsibilities):
 // Lenis smooth scroll, viewport tracking, theme switching, GL page-transition
 // wipe, nav, menu, loader, cursor and cookie banner.
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import Lenis from "lenis";
 import emitter from "@/lib/emitter";
 import { events } from "@/lib/events";
@@ -19,7 +19,8 @@ import Loader from "./Loader";
 import CookieBanner from "./CookieBanner";
 import { Cursor } from "./Cursor";
 import VideoPlayer from "@/components/VideoPlayer";
-import GLCanvas from "@/components/gl/Canvas";
+
+const GLCanvas = lazy(() => import("@/components/gl/Canvas"));
 
 const THEME_KEY = "trichis:theme";
 // Matches --theme-transition-duration in global.css
@@ -220,8 +221,10 @@ export default function SiteChrome({ settings = {}, siteName }) {
   useTheme();
   useAstroNavigation();
 
+  const [canvasReady, setCanvasReady] = useState(false);
   useEffect(() => {
     bindMouse();
+    setCanvasReady(true);
   }, []);
 
   useEvent(events.LOADING_OUT_COMPLETE, () => {
@@ -231,7 +234,11 @@ export default function SiteChrome({ settings = {}, siteName }) {
 
   return (
     <>
-      <GLCanvas />
+      {canvasReady && (
+        <Suspense fallback={null}>
+          <GLCanvas />
+        </Suspense>
+      )}
       <Loader />
       <Menu settings={settings} />
       <NavigationBar siteName={siteName} />

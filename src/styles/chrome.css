@@ -447,6 +447,8 @@
 }
 
 .menu__links {
+  /* Set from Menu.jsx so the widest label fits the available width. */
+  --menuFit: 1;
   display: flex;
   flex-direction: column;
 }
@@ -465,7 +467,7 @@
 
 .menu__links h2 {
   font-family: "SG Grotesk", sans-serif;
-  font-size: calc(150rem * var(--menuItemScale));
+  font-size: calc(150rem * var(--menuItemScale) * var(--menuFit));
   line-height: 1.2;
   font-weight: var(--font-weight-title);
   white-space: nowrap;
@@ -474,7 +476,7 @@
 
 @media (min-width: 1025px) and (min-height: 600px) {
   .menu__links h2 {
-    font-size: calc(180rem * var(--menuItemScale));
+    font-size: calc(180rem * var(--menuItemScale) * var(--menuFit));
     line-height: 1.4;
   }
 }

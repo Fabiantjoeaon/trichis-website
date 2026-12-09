@@ -5,13 +5,14 @@ import { gsap, useGSAP } from "@/lib/gsap";
 import { EASE_CUSTOM_4 } from "@/lib/easing";
 import usePageEnter from "@/hooks/usePageEnter";
 import { playVideo } from "@/lib/playVideo";
+import { srcSetAttr } from "@/lib/normalize";
 
 export default function HomeHero({ data, className = "" }) {
   const track = useRef(null);
   const mediaRef = useRef(null);
   const pageReady = useRef(false);
   const startEntrance = useRef(null);
-  const media = useResponsiveMedia(data?.media);
+  const media = useResponsiveMedia(data?.media, { waitForViewport: true });
 
   usePageEnter(() => {
     pageReady.current = true;
@@ -83,17 +84,18 @@ export default function HomeHero({ data, className = "" }) {
     };
   }, [media?.url]);
 
-  if (!media?.url) return null;
+  if (!data?.media?.url) return null;
 
   return (
     <section ref={track} id={data?.anchorId}
       className={`home-hero ${data?.fullscreen !== false ? "home-hero--fullscreen" : ""} ${className}`}>
       <div className="home-hero__visual">
-        {media.isVideo ? (
+        {!media?.url ? null : media.isVideo ? (
           <video ref={mediaRef} key={media.url} className="home-hero__media" src={media.url}
             autoPlay muted loop playsInline preload="auto" aria-label={media.alt || undefined} />
         ) : (
           <img ref={mediaRef} className="home-hero__media" src={media.url} alt={media.alt || ""}
+            srcSet={srcSetAttr(media)} sizes="100vw"
             fetchPriority="high" width={media.width || undefined} height={media.height || undefined} />
         )}
       </div>

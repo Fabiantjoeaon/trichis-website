@@ -109,6 +109,7 @@ export default function Accordion({ data }) {
               className="project-accordion__image"
               isLink={false}
               src={media.url}
+              srcSet={media.srcSet}
               alt={media.alt || ""}
               width={media.width}
               height={media.height}

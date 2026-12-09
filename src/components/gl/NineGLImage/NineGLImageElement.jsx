@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -11,10 +12,11 @@ import {
 import { useGlobalStore } from "@/stores/global";
 import useInView from "@/hooks/useInView";
 import { getProcessedSrc } from "@/lib/processedSrc";
+import { srcSetAttr } from "@/lib/normalize";
 import { useCanvasStore } from "@/lib/gl/canvasStore";
 import UseCanvas from "../UseCanvas";
-import ScrollScene from "../ScrollScene";
-import NineGLImage from "./index";
+
+const GLImageScene = lazy(() => import("./GLImageScene"));
 
 const EASE_CUSTOM_4_CSS = "cubic-bezier(0.22, 1, 0.36, 1)";
 
@@ -32,9 +34,15 @@ const DOM_MEDIA_HOVER_STYLE = {
 
 const MAX_RETRIES = 2;
 
+// The GL canvas renders at most 1.5x, so phones don't need retina-sized
+// textures; DOM images still follow the device pixel ratio.
+const GL_IMAGE_SIZES = "(max-width: 711px) 60vw, 100vw";
+const DOM_IMAGE_SIZES = "100vw";
+
 const DOMFallback = forwardRef(function DOMFallback(
   {
     src: _src,
+    srcSet,
     alt,
     className = "",
     isVideo = false,
@@ -167,6 +175,8 @@ const DOMFallback = forwardRef(function DOMFallback(
           ref={mediaRef}
           className="gl-image-sizer"
           src={imageSrc}
+          srcSet={srcSet}
+          sizes={srcSet ? DOM_IMAGE_SIZES : undefined}
           alt={alt || ""}
           width={props.width || undefined}
           height={props.height || undefined}
@@ -201,6 +211,7 @@ const DOMFallback = forwardRef(function DOMFallback(
 const GLImageElement = forwardRef(function GLImageElement(
   {
     src,
+    srcSet,
     alt,
     animateOnScroll = true,
     loading = animateOnScroll ? "lazy" : "eager",
@@ -334,6 +345,8 @@ const GLImageElement = forwardRef(function GLImageElement(
             crossOrigin="anonymous"
             ref={img}
             src={src}
+            srcSet={srcSet}
+            sizes={srcSet ? GL_IMAGE_SIZES : undefined}
             alt={alt || ""}
             loading={loading}
             decoding="async"
@@ -363,31 +376,21 @@ const GLImageElement = forwardRef(function GLImageElement(
       </div>
 
       {nearViewport && <UseCanvas>
-        <ScrollScene
-          track={el}
-          hideOffscreen={animateOnScroll}
-          overrideVisible={!animateOnScroll}
-          inViewportMargin="20%"
-        >
-          {(scrollSceneProps) => (
-            // Own boundary: a suspending texture (video canplay) must not
-            // hide sibling images and kill their in-flight entrance tweens
-            <Suspense fallback={null}>
-              <NineGLImage
-                ref={attachInternal}
-                tMap={tMap}
-                imgRef={img}
-                isVideo={isVideo}
-                src={src}
-                imageWidth={Number(mediaWidth) || 0}
-                imageHeight={Number(mediaHeight) || 0}
-                {...scrollSceneProps}
-                {...props}
-                onReady={onTextureReady}
-              />
-            </Suspense>
-          )}
-        </ScrollScene>
+        <Suspense fallback={null}>
+          <GLImageScene
+            track={el}
+            animateOnScroll={animateOnScroll}
+            imageRef={attachInternal}
+            tMap={tMap}
+            imgRef={img}
+            isVideo={isVideo}
+            src={src}
+            imageWidth={Number(mediaWidth) || 0}
+            imageHeight={Number(mediaHeight) || 0}
+            {...props}
+            onReady={onTextureReady}
+          />
+        </Suspense>
       </UseCanvas>}
     </>
   );
@@ -403,6 +406,7 @@ const NineGLImageElement = forwardRef(function NineGLImageElement(
     ? {
         ...rest,
         src: mobile.url,
+        srcSet: mobile.srcSet,
         isVideo: !!mobile.isVideo,
         width: mobile.width,
         height: mobile.height,
@@ -410,7 +414,8 @@ const NineGLImageElement = forwardRef(function NineGLImageElement(
       }
     : rest;
   const src = useMemo(() => getProcessedSrc(props.src), [props.src]);
-  const next = src === props.src ? props : { ...props, src };
+  const srcSet = props.isVideo ? undefined : srcSetAttr(props, getProcessedSrc);
+  const next = { ...props, src, srcSet };
 
   if (noWebGLImages) {
     return <DOMFallback ref={ref} {...next} />;

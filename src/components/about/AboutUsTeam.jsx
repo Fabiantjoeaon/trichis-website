@@ -8,6 +8,7 @@ function TeamMember({ member }) {
       <NineGLImageElement
         className="project-image"
         src={media.url}
+        srcSet={media.srcSet}
         alt={media.alt || member.name}
         width={media.width}
         height={media.height}

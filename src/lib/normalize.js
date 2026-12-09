@@ -67,6 +67,12 @@ export function withMobile(media, mobile) {
   return mobile ? { ...media, mobile } : media;
 }
 
+/** `srcset` attribute for media carrying WordPress' generated sizes. */
+export function srcSetAttr(media, process = (url) => url) {
+  if (!media?.srcSet?.length) return undefined;
+  return media.srcSet.map(({ url, width }) => `${process(url)} ${width}w`).join(", ");
+}
+
 const VIDEO_EXT = /\.(mp4|webm|mov|m4v|m3u8)(\?|$)/i;
 
 export function isVideoMedia(mimeType, url = "") {

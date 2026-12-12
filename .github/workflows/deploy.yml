@@ -1,0 +1,102 @@
+# Builds the static Astro site, publishes it to the `deploy` branch and asks
+# the server to install it.
+#
+# The Plesk server (server5.satdesign.nl) only allows SSH from whitelisted
+# IPs, so GitHub never connects to it over SSH. Instead the trichis-core
+# plugin exposes /wp-json/trichis/v1/pull-deploy: when called, WordPress
+# downloads the `deploy` branch with its own GitHub token and syncs it into
+# httpdocs (see wordpress/plugins/trichis-core/includes/pull-deploy.php).
+#
+# Triggers:
+#  - push to main (code changes)
+#  - repository_dispatch "wp-content-update" (fired by trichis-core when
+#    content is saved in WordPress, see includes/deploy.php)
+#  - manual run from the Actions tab
+#
+# Optional repository variables (Settings → Secrets and variables → Actions):
+#  - WP_GRAPHQL_URL   default https://www.trichis.nl/wp/graphql
+#  - PULL_DEPLOY_URL  default https://www.trichis.nl/wp/wp-json/trichis/v1/pull-deploy
+#  - R2_PUBLIC_URL    public R2 bucket URL
+
+name: Build & deploy
+
+on:
+  push:
+    branches: [main]
+  repository_dispatch:
+    types: [wp-content-update]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  WP_GRAPHQL_URL: ${{ vars.WP_GRAPHQL_URL || 'https://www.trichis.nl/wp/graphql' }}
+  PULL_DEPLOY_URL: ${{ vars.PULL_DEPLOY_URL || 'https://www.trichis.nl/wp/wp-json/trichis/v1/pull-deploy' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+        env:
+          PUBLIC_WP_SOURCE: production
+          PUBLIC_WP_GRAPHQL_URL: ${{ env.WP_GRAPHQL_URL }}
+          PUBLIC_WP_GRAPHQL_URL_FLYWHEEL: ${{ env.WP_GRAPHQL_URL }}
+          PUBLIC_R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
+          USE_SEED_DATA: "0"
+          PUBLIC_USE_SEED_DATA: "0"
+
+      - name: Sanity check build output
+        run: |
+          test -f dist/index.html
+          test -f dist/.htaccess
+          test -f dist/sitemap.xml
+          test ! -e dist/wp
+          grep -q "${WP_GRAPHQL_URL}" -r dist/_astro || { echo "::error::Build does not point at ${WP_GRAPHQL_URL}"; exit 1; }
+
+      - name: Publish to deploy branch
+        env:
+          TRIGGER: ${{ github.event.client_payload.trigger || github.event_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin deploy >/dev/null; then
+            git fetch --depth=1 origin deploy
+            git worktree add -B deploy ../deploy-wt origin/deploy
+          else
+            git worktree add --orphan -b deploy ../deploy-wt
+          fi
+          rsync -a --delete --exclude .git --exclude .DS_Store dist/ ../deploy-wt/
+          cd ../deploy-wt
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes in build output."
+          else
+            git commit -m "Deploy ${GITHUB_SHA::7} (${TRIGGER})"
+            git push origin deploy
+          fi
+
+      - name: Install on server
+        run: |
+          code=$(curl -sS -o response.json -w '%{http_code}' -X POST --max-time 280 "$PULL_DEPLOY_URL")
+          cat response.json; echo
+          test "$code" = 200 || { echo "::error::Server install failed (HTTP $code)"; exit 1; }

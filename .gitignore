@@ -17,3 +17,6 @@ scripts/seed/data/assets/
 .DS_Store
 *.log
 .netlify/
+
+# deploy config (server details)
+scripts/deploy/server.env

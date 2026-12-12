@@ -12,6 +12,13 @@
  *
  * Auto-deploy can be forced on/off with TRICHIS_NETLIFY_AUTO_DEPLOY (constant
  * or env). When set, it overrides the admin checkbox.
+ *
+ * GitHub Actions mode (self-hosted / Plesk): define TRICHIS_GITHUB_REPO
+ * ("owner/repo") and TRICHIS_GITHUB_TOKEN (fine-grained token with
+ * "Contents: read & write" on that repo) in wp-config.php. Content changes
+ * then fire a `repository_dispatch` event (type TRICHIS_GITHUB_EVENT, default
+ * "wp-content-update") instead of the Netlify hook. GitHub mode wins when both
+ * are configured.
  */
 
 if (!defined('ABSPATH')) exit;
@@ -38,6 +45,40 @@ function trichis_deploy_hook_url() {
     $from_env = trim(trichis_deploy_env('TRICHIS_NETLIFY_BUILD_HOOK'));
     if ($from_env) return $from_env;
     return trim((string) get_option(TRICHIS_DEPLOY_HOOK_OPTION, ''));
+}
+
+function trichis_deploy_github_repo() {
+    return trim(trichis_deploy_env('TRICHIS_GITHUB_REPO'));
+}
+
+function trichis_deploy_github_enabled() {
+    return trichis_deploy_github_repo() !== '' && trim(trichis_deploy_env('TRICHIS_GITHUB_TOKEN')) !== '';
+}
+
+/** True when a build target (GitHub dispatch or Netlify hook) is configured. */
+function trichis_deploy_is_configured() {
+    return trichis_deploy_github_enabled() || trichis_deploy_hook_url() !== '';
+}
+
+function trichis_deploy_fire_github($trigger) {
+    $repo  = trichis_deploy_github_repo();
+    $event = trim(trichis_deploy_env('TRICHIS_GITHUB_EVENT')) ?: 'wp-content-update';
+
+    return wp_remote_post('https://api.github.com/repos/' . $repo . '/dispatches', [
+        'timeout'  => 15,
+        'blocking' => true,
+        'headers'  => [
+            'Accept'               => 'application/vnd.github+json',
+            'Authorization'        => 'Bearer ' . trim(trichis_deploy_env('TRICHIS_GITHUB_TOKEN')),
+            'X-GitHub-Api-Version' => '2022-11-28',
+            'User-Agent'           => 'trichis-core',
+            'Content-Type'         => 'application/json',
+        ],
+        'body' => wp_json_encode([
+            'event_type'     => $event,
+            'client_payload' => ['trigger' => 'WP: ' . $trigger],
+        ]),
+    ]);
 }
 
 function trichis_deploy_hook_is_locked() {
@@ -69,15 +110,19 @@ function trichis_deploy_auto_enabled() {
 }
 
 function trichis_deploy_fire($trigger = 'manual') {
-    $url = trichis_deploy_hook_url();
-    if (!$url) return false;
+    if (trichis_deploy_github_enabled()) {
+        $response = trichis_deploy_fire_github($trigger);
+    } else {
+        $url = trichis_deploy_hook_url();
+        if (!$url) return false;
 
-    $response = wp_remote_post($url, [
-        'timeout'  => 15,
-        'blocking' => true,
-        'body'     => wp_json_encode(['trigger_title' => 'WP: ' . $trigger]),
-        'headers'  => ['Content-Type' => 'application/json'],
-    ]);
+        $response = wp_remote_post($url, [
+            'timeout'  => 15,
+            'blocking' => true,
+            'body'     => wp_json_encode(['trigger_title' => 'WP: ' . $trigger]),
+            'headers'  => ['Content-Type' => 'application/json'],
+        ]);
+    }
 
     $ok   = !is_wp_error($response) && wp_remote_retrieve_response_code($response) < 300;
     $code = is_wp_error($response) ? $response->get_error_message() : wp_remote_retrieve_response_code($response);
@@ -93,7 +138,7 @@ function trichis_deploy_fire($trigger = 'manual') {
 }
 
 function trichis_deploy_schedule($trigger = 'content update') {
-    if (!trichis_deploy_hook_url()) return;
+    if (!trichis_deploy_is_configured()) return;
     if (!trichis_deploy_auto_enabled()) return;
     if (wp_next_scheduled(TRICHIS_DEPLOY_CRON_EVENT)) return;
 
@@ -172,8 +217,14 @@ function trichis_deploy_render_page() {
     ?>
     <div class="wrap">
         <h1>Deploy</h1>
-        <p>The site is a static build. When content changes, WordPress pings
-           a <strong>Netlify build hook</strong> to rebuild and publish the changes.</p>
+        <?php if (trichis_deploy_github_enabled()): ?>
+            <p>The site is a static build. When content changes, WordPress starts a
+               <strong>GitHub Actions</strong> build (<code><?php echo esc_html(trichis_deploy_github_repo()); ?></code>)
+               that rebuilds and publishes the site. Configured in <code>wp-config.php</code>.</p>
+        <?php else: ?>
+            <p>The site is a static build. When content changes, WordPress pings
+               a <strong>Netlify build hook</strong> to rebuild and publish the changes.</p>
+        <?php endif; ?>
 
         <?php if ($notice === 'ok'): ?>
             <div class="notice notice-success is-dismissible"><p>Build triggered. It takes a minute or two to go live.</p></div>
@@ -184,6 +235,7 @@ function trichis_deploy_render_page() {
         <form method="post" action="options.php">
             <?php settings_fields('trichis_deploy'); ?>
             <table class="form-table" role="presentation">
+                <?php if (!trichis_deploy_github_enabled()): ?>
                 <tr>
                     <th scope="row"><label for="<?php echo esc_attr(TRICHIS_DEPLOY_HOOK_OPTION); ?>">Netlify build hook URL</label></th>
                     <td>
@@ -199,6 +251,7 @@ function trichis_deploy_render_page() {
                         <?php endif; ?>
                     </td>
                 </tr>
+                <?php endif; ?>
                 <tr>
                     <th scope="row">Automatic deploys</th>
                     <td>
@@ -225,7 +278,7 @@ function trichis_deploy_render_page() {
         <hr>
         <h2>Deploy now</h2>
         <p>Trigger a rebuild immediately without changing content.</p>
-        <?php if (!trichis_deploy_hook_url()): ?>
+        <?php if (!trichis_deploy_is_configured()): ?>
             <p class="description">Save a Netlify build hook URL above first. Deploy now will fail until one is set.</p>
         <?php endif; ?>
         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
@@ -242,13 +295,15 @@ function trichis_deploy_render_page() {
                 (<?php echo esc_html((string) $status['code']); ?>, <?php echo esc_html($status['trigger']); ?>)
             </p>
         <?php endif; ?>
+
+        <?php if (function_exists('trichis_pull_render_status')) trichis_pull_render_status(); ?>
     </div>
     <?php
 }
 
 // Quick "Deploy" button in the admin toolbar.
 add_action('admin_bar_menu', function ($bar) {
-    if (!current_user_can('manage_options') || !trichis_deploy_hook_url()) return;
+    if (!current_user_can('manage_options') || !trichis_deploy_is_configured()) return;
     $bar->add_node([
         'id'    => 'trichis-deploy',
         'title' => 'Deploy',

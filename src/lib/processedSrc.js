@@ -11,7 +11,8 @@ const R2_PUBLIC_URL =
 
 const DEFAULT_R2_HOST = "pub-6d1ccefa62e04dcf8d87eb9cf388173b.r2.dev";
 
-const WP_UPLOADS = /^https?:\/\/[^/]+\/wp-content\/uploads\/(.+)$/i;
+// Allows WordPress in a subdirectory (e.g. https://www.trichis.nl/wp/wp-content/uploads/...).
+const WP_UPLOADS = /^https?:\/\/[^/]+(?:\/[^?#]*?)?\/wp-content\/uploads\/(.+)$/i;
 
 const MIRRORED_HOSTS = [
   /datocms-assets\.com\/(.*)/,

@@ -21,6 +21,7 @@ require_once TRICHIS_CORE_DIR . '/includes/options.php';
 require_once TRICHIS_CORE_DIR . '/includes/admin-menu.php';
 require_once TRICHIS_CORE_DIR . '/includes/rest-forms.php';
 require_once TRICHIS_CORE_DIR . '/includes/deploy.php';
+require_once TRICHIS_CORE_DIR . '/includes/pull-deploy.php';
 
 if (defined('WP_CLI') && WP_CLI) {
     require_once TRICHIS_CORE_DIR . '/includes/cli/seed.php';

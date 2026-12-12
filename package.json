@@ -9,7 +9,7 @@
     "predev": "node scripts/fetch-ui-strings.mjs",
     "dev": "astro dev --host",
     "prebuild": "node scripts/fetch-ui-strings.mjs",
-    "build": "astro build",
+    "build": "astro build && node scripts/generate-sitemap.mjs",
     "preview": "astro preview",
     "astro": "astro",
     "ui-strings": "node scripts/fetch-ui-strings.mjs",

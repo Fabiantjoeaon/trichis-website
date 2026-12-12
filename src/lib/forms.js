@@ -11,8 +11,10 @@ export function resolveFormsBaseUrl(env = import.meta.env) {
   const graphql = resolveWpGraphqlUrl(env);
   if (!graphql) return null;
   try {
+    // Keep any subdirectory WordPress lives in (e.g. /wp/graphql → /wp/wp-json/...).
     const u = new URL(graphql);
-    return `${u.origin}/wp-json/trichis/v1/forms`;
+    const base = u.pathname.replace(/\/graphql\/?$/, "").replace(/\/$/, "");
+    return `${u.origin}${base}/wp-json/trichis/v1/forms`;
   } catch {
     return null;
   }

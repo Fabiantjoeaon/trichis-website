@@ -1,0 +1,1 @@
+const n={mouse:{x:0,y:0},normalized:{x:0,y:0}};let i=!1;function o(){i||typeof window>"u"||(i=!0,window.addEventListener("pointermove",e=>{n.mouse.x=e.clientX,n.mouse.y=e.clientY,n.normalized.x=e.clientX/window.innerWidth*2-1,n.normalized.y=-(e.clientY/window.innerHeight)*2+1},{passive:!0}))}export{o as b,n as m};

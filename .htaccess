@@ -1,0 +1,62 @@
+# Trichis — Apache config for the static Astro build (Plesk, server5.satdesign.nl).
+# Replaces the redirects/headers that netlify.toml provided on Netlify.
+# WordPress (headless CMS) lives in /wp and keeps its own .htaccess.
+
+ErrorDocument 404 /404.html
+ErrorDocument 410 /404.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Force https + www.
+  RewriteCond %{HTTPS} !=on [OR]
+  RewriteCond %{HTTP_HOST} !^www\. [NC]
+  RewriteCond %{HTTP_HOST} ^(?:www\.)?(.+)$ [NC]
+  RewriteRule ^ https://www.%1%{REQUEST_URI} [R=301,L]
+
+  # ── Old site (WordPress, until Dec 2026) → new pages ──────────────────
+  # 301 = moved (Google transfers the ranking), 410 = gone for good
+  # (Google drops it from the index faster than with a 404).
+  RewriteRule ^contact/?$ /lets-go/ [R=301,L]
+  RewriteRule ^het-team/?$ /about-us/ [R=301,L]
+  RewriteRule ^(hier-zijn-we-goed-in|waarom-samenwerken|zo-werken-wij)/?$ /what-we-do/ [R=301,L]
+  RewriteRule ^vacatures(/.*)?$ /werving/ [R=301,L]
+  RewriteRule ^cases/koekela/?$ /project/koekela/ [R=301,L]
+  RewriteRule ^cases/rotterdam-topsport/?$ /project/rotterdam-topsport/ [R=301,L]
+  RewriteRule ^(cases/de-grote-nederlandse-kunstkalender[^/]*|boeken/de-grote-nederlandse-kunstkalender)/?$ /project/de-grote-nederlandse-kunstkalender/ [R=301,L]
+  RewriteRule ^cases/categorie/strategie/?$ /service/strategy/ [R=301,L]
+  RewriteRule ^cases/categorie/creatie/?$ /service/campaign/ [R=301,L]
+  RewriteRule ^cases/categorie/ /what-we-do/ [R=301,L]
+  RewriteRule ^cases(/.*)?$ /projects/ [R=301,L]
+  RewriteRule ^nieuws/?$ / [R=301,L]
+  RewriteRule ^nieuws/. - [G,L]
+  RewriteRule ^(sitemap_index\.xml|[a-z_-]+-sitemap[0-9]*\.xml)$ /sitemap.xml [R=301,L]
+  RewriteRule ^(feed|comments/feed|index\.xml|xmlrpc\.php|wp-login\.php|wp-admin)(/.*)?$ - [G,L]
+  RewriteRule ^wp-content/ - [G,L]
+
+  # Leave WordPress alone.
+  RewriteRule ^wp(/|$) - [L]
+
+  # Same-origin path for WebGL textures (was a Netlify proxy to Flywheel).
+  RewriteRule ^wp-uploads/(.*)$ /wp/wp-content/uploads/$1 [L]
+
+  # Same-origin proxy to the public R2 bucket (Dato/Mux mirror), needs mod_proxy.
+  <IfModule mod_proxy.c>
+    RewriteRule ^r2/(.*)$ https://pub-6d1ccefa62e04dcf8d87eb9cf388173b.r2.dev/$1 [P,L]
+  </IfModule>
+</IfModule>
+
+<IfModule mod_headers.c>
+  # Build output is content-hashed, so a URL never changes contents.
+  <If "%{REQUEST_URI} =~ m#^/_astro/#">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+  <If "%{REQUEST_URI} =~ m#^/fonts/#">
+    Header set Cache-Control "public, max-age=2592000"
+  </If>
+  # HTML should always be revalidated so content updates show up right away.
+  <FilesMatch "\.html$">
+    Header set Cache-Control "public, max-age=0, must-revalidate"
+  </FilesMatch>
+</IfModule>

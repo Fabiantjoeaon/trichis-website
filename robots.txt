@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /wp/
+Disallow: /project/test-project/
+
+Sitemap: https://www.trichis.nl/sitemap.xml

@@ -1358,3 +1358,27 @@
 @media (max-width: 711px) {
   .home-showreel__reel { aspect-ratio: 9 / 16; }
 }
+
+/* About us → offices: the address lines reuse the project-card meta row
+   (25rem shuffle text), which is too small to read as an address. Stack the
+   lines and give them body-text size. */
+.about-offices .project-card__meta {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 4rem;
+  margin-top: 30rem;
+}
+
+.about-offices .project-card__meta .txt-shuffle,
+.about-offices .project-card__meta .txt-shuffle-wrapper {
+  font-size: 40rem;
+  line-height: 1.4;
+}
+
+@media (max-width: 711px) {
+  .about-offices .project-card__meta .txt-shuffle,
+  .about-offices .project-card__meta .txt-shuffle-wrapper {
+    font-size: 48rem;
+  }
+}

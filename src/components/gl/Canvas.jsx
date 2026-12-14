@@ -1,5 +1,5 @@
 import { Suspense, useEffect } from "react";
-import { Canvas as R3FCanvas, extend } from "@react-three/fiber";
+import { Canvas as R3FCanvas, extend, useThree } from "@react-three/fiber";
 import * as THREE from "three/webgpu";
 import { createWebGpuRenderer } from "@/lib/gl/createWebGpuRenderer";
 import { useCanvasStore } from "@/lib/gl/canvasStore";
@@ -40,16 +40,41 @@ function ReflowOnResize() {
 }
 
 /**
+ * Render the GL scene from the same tick that moves Lenis (see useLenis in
+ * SiteChrome), right after it. With R3F's own requestAnimationFrame loop the
+ * two could run in either order, so tracked planes were sometimes drawn with
+ * the previous frame's scroll and visibly lagged or stuck behind the page
+ * while scrolling.
+ */
+function SyncWithLenisTicker() {
+  const advance = useThree((s) => s.advance);
+  useEffect(() => {
+    useGlobalStore.setState({ glAdvance: advance });
+    return () => {
+      if (useGlobalStore.getState().glAdvance === advance) {
+        useGlobalStore.setState({ glAdvance: null });
+      }
+    };
+  }, [advance]);
+  return null;
+}
+
+/**
  * Fixed fullscreen WebGPU canvas (WebGL2 fallback).
  * Hosts GLBackground wipe + UseCanvas children (NineGLImage, etc.).
  */
 export default function GLCanvas({ style, ...props }) {
+  // Phones have small viewports but 3x screens; 1.5x left GL images visibly
+  // softer than the surrounding text. Keep in sync with GL_DPR_* in
+  // NineGLImageElement.jsx.
+  const isMobileLayout = useGlobalStore((s) => s.isMobileLayout);
   return (
     <div className="gl-canvas-root" style={style}>
       <R3FCanvas
         className="gl-canvas"
         flat
-        dpr={[1, 1.5]}
+        dpr={isMobileLayout ? [1, 2] : [1, 1.5]}
+        frameloop="never"
         gl={createWebGpuRenderer}
         camera={{ manual: true }}
         style={{
@@ -64,6 +89,7 @@ export default function GLCanvas({ style, ...props }) {
         {...props}
       >
         <ScrollCamera makeDefault />
+        <SyncWithLenisTicker />
         <ReflowOnResize />
         <Suspense fallback={null}>
           <GLBackground />

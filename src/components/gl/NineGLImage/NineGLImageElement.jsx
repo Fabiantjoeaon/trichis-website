@@ -34,10 +34,97 @@ const DOM_MEDIA_HOVER_STYLE = {
 
 const MAX_RETRIES = 2;
 
-// The GL canvas renders at most 1.5x, so phones don't need retina-sized
-// textures; DOM images still follow the device pixel ratio.
-const GL_IMAGE_SIZES = "(max-width: 711px) 60vw, 100vw";
+// Initial hint for the browser's preload scanner. Phones used to get 60vw,
+// which picked candidates far below what a full-width (or cover-cropped)
+// plane needs, so mobile looked soft. After layout, useCoverSizes() refines
+// this per element to the pixels the GL plane really draws.
+const GL_IMAGE_SIZES = "100vw";
 const DOM_IMAGE_SIZES = "100vw";
+
+// Must match the dpr caps in components/gl/Canvas.jsx.
+export const GL_DPR_MOBILE = 2;
+export const GL_DPR_DESKTOP = 1.5;
+const MOBILE_MAX_WIDTH = 711;
+
+function glPixelRatio() {
+  if (typeof window === "undefined") return 1;
+  const cap = window.innerWidth <= MOBILE_MAX_WIDTH ? GL_DPR_MOBILE : GL_DPR_DESKTOP;
+  return Math.min(window.devicePixelRatio || 1, cap);
+}
+
+/** Width (w descriptor) of the srcset candidate an <img> currently shows. */
+function currentCandidateWidth(imgEl) {
+  const current = imgEl.currentSrc;
+  if (!current) return 0;
+  for (const part of (imgEl.srcset || "").split(",")) {
+    const [url, w] = part.trim().split(/\s+/);
+    if (!url || !w) continue;
+    if (current === url || current.endsWith(url)) return parseInt(w, 10) || 0;
+  }
+  return 0;
+}
+
+/**
+ * Point `sizes` at the CSS width the image needs to cover its box at the GL
+ * canvas resolution. object-fit: cover on a tall box needs a much wider image
+ * than the box itself (a landscape photo in a portrait phone hero), which a
+ * plain vw hint never accounts for. Only ever asks for more pixels than are
+ * already loaded, so it never swaps a sharp image for a softer one.
+ */
+function useCoverSizes(boxRef, imgRef, { enabled, mediaWidth, mediaHeight }) {
+  useEffect(() => {
+    if (!enabled) return;
+    const update = () => {
+      const box = boxRef.current;
+      const imgEl = imgRef.current;
+      if (!box || !imgEl || !imgEl.srcset) return;
+      // Layout size, not getBoundingClientRect: entrance and page
+      // transitions scale these boxes, which would ask for far too few pixels.
+      const r = { width: box.offsetWidth, height: box.offsetHeight };
+      if (!r.width || !r.height) return;
+      const aspect =
+        Number(mediaWidth) > 0 && Number(mediaHeight) > 0
+          ? Number(mediaWidth) / Number(mediaHeight)
+          : imgEl.naturalWidth && imgEl.naturalHeight
+            ? imgEl.naturalWidth / imgEl.naturalHeight
+            : r.width / r.height;
+      const coverCssWidth = Math.max(r.width, r.height * aspect);
+      const dpr = window.devicePixelRatio || 1;
+      const neededPx = coverCssWidth * glPixelRatio();
+      const loadedPx = imgEl.complete ? currentCandidateWidth(imgEl) : 0;
+      if (loadedPx && neededPx <= loadedPx * 1.05) return;
+      // The browser multiplies `sizes` by devicePixelRatio when choosing.
+      const sizesPx = Math.ceil(neededPx / dpr);
+      if (imgEl.dataset.sizesPx && Number(imgEl.dataset.sizesPx) >= sizesPx) return;
+      imgEl.dataset.sizesPx = String(sizesPx);
+      imgEl.sizes = `${sizesPx}px`;
+    };
+    update();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    if (ro && boxRef.current) ro.observe(boxRef.current);
+    window.addEventListener("resize", update);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", update);
+    };
+  }, [enabled, boxRef, imgRef, mediaWidth, mediaHeight]);
+}
+
+/** Poster for a WordPress upload video: generated at build time (scripts/generate-posters.mjs). */
+function videoPosterSrc(src) {
+  const m = String(src || "").match(/^\/wp-uploads\/(.+\.(?:mp4|mov|m4v|webm))$/i);
+  return m ? `/posters/${m[1]}.jpg` : null;
+}
+
+/** A small srcset candidate to show while the full image downloads. */
+function imagePreviewSrc(srcSet, src) {
+  if (!Array.isArray(srcSet) || !srcSet.length) return null;
+  const sorted = [...srcSet].filter((c) => c?.url && c?.width).sort((a, b) => a.width - b.width);
+  const pick = sorted.find((c) => c.width >= 300) || sorted[0];
+  if (!pick) return null;
+  const url = getProcessedSrc(pick.url);
+  return url && url !== src ? url : null;
+}
 
 const DOMFallback = forwardRef(function DOMFallback(
   {
@@ -157,6 +244,7 @@ const DOMFallback = forwardRef(function DOMFallback(
           muted
           playsInline
           preload={loading === "lazy" ? "none" : "auto"}
+          poster={props.posterSrc || undefined}
           style={{
             width: "100%",
             height: "100%",
@@ -301,6 +389,12 @@ const GLImageElement = forwardRef(function GLImageElement(
     },
   });
 
+  useCoverSizes(el, img, {
+    enabled: !isVideo && !!srcSet,
+    mediaWidth,
+    mediaHeight,
+  });
+
   const onTextureReadyRef = useRef(onTextureReady);
   onTextureReadyRef.current = onTextureReady;
 
@@ -415,7 +509,11 @@ const NineGLImageElement = forwardRef(function NineGLImageElement(
     : rest;
   const src = useMemo(() => getProcessedSrc(props.src), [props.src]);
   const srcSet = props.isVideo ? undefined : srcSetAttr(props, getProcessedSrc);
-  const next = { ...props, src, srcSet };
+  const posterSrc = useMemo(
+    () => (props.isVideo ? videoPosterSrc(src) : imagePreviewSrc(props.srcSet, src)),
+    [props.isVideo, props.srcSet, src],
+  );
+  const next = { ...props, src, srcSet, posterSrc };
 
   if (noWebGLImages) {
     return <DOMFallback ref={ref} {...next} />;

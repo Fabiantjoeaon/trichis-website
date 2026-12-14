@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
@@ -13,6 +14,8 @@ import {
   Vector2,
   Vector3,
   PlaneGeometry,
+  Texture,
+  SRGBColorSpace,
 } from "three/webgpu";
 import {
   uv,
@@ -159,6 +162,9 @@ const NineGLImageImpl = forwardRef(function NineGLImageImpl(
     src,
     imageWidth = 0,
     imageHeight = 0,
+    posterSrc: _posterSrc,
+    imgRef: _imgRef,
+    isVideo: _isVideo,
     ...props
   },
   ref,
@@ -171,10 +177,15 @@ const NineGLImageImpl = forwardRef(function NineGLImageImpl(
   const hasAnimatedIn = useRef(false);
   const [rot, _rot] = useMemo(() => [new Vector2(), new Vector2()], []);
 
+  // Built once per element: the texture can be swapped later (poster or
+  // preview → full image/video) through setMap without resetting the
+  // material's entrance state.
+  const hasMap = !!tMap;
   const built = useMemo(() => {
     if (!tMap) return null;
     return buildImageMaterial({ map: tMap, darken });
-  }, [tMap, darken]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasMap, darken]);
 
   useLayoutEffect(() => {
     if (!tMap || !built) return;
@@ -361,19 +372,73 @@ const NineGLImageImpl = forwardRef(function NineGLImageImpl(
   );
 });
 
-function WithVideoTexture({ imgRef, src, children }) {
-  const texture = useVideoAsTexture(imgRef, src);
-  return texture ? children(texture) : null;
+/**
+ * A small still shown on the GL plane while the real media downloads: the
+ * first frame of a video (generated at build time) or a small srcset
+ * candidate of an image. Without it a slow cover stays an empty gap.
+ */
+function usePosterTexture(posterSrc, skip) {
+  const gl = useThree((s) => s.gl);
+  const [texture, setTexture] = useState(null);
+
+  useEffect(() => {
+    if (!posterSrc || skip) return;
+    let cancelled = false;
+    let tex;
+    let bitmap;
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.decoding = "async";
+    img.src = posterSrc;
+    img
+      .decode()
+      .then(async () => {
+        if (cancelled) return;
+        try {
+          bitmap = await createImageBitmap(img);
+        } catch {
+          bitmap = null;
+        }
+        if (cancelled) {
+          bitmap?.close();
+          return;
+        }
+        tex = new Texture();
+        tex.colorSpace = SRGBColorSpace;
+        tex.flipY = true;
+        tex.image = bitmap || img;
+        tex.needsUpdate = true;
+        gl.initTexture?.(tex);
+        setTexture(tex);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      tex?.dispose();
+      bitmap?.close();
+      setTexture(null);
+    };
+  }, [posterSrc, skip, gl]);
+
+  return texture;
 }
 
+function WithVideoTexture({ imgRef, src, posterSrc, children }) {
+  const texture = useVideoAsTexture(imgRef, src);
+  const poster = usePosterTexture(posterSrc, !!texture);
+  const current = texture || poster;
+  return current ? children(current) : null;
+}
 
-function WithImageRefTexture({ imgRef, src, children }) {
+function WithImageRefTexture({ imgRef, src, posterSrc, children }) {
   const texture = useImageAsTexture(imgRef, src);
-  return texture ? children(texture) : null;
+  const poster = usePosterTexture(posterSrc, !!texture);
+  const current = texture || poster;
+  return current ? children(current) : null;
 }
 
 const NineGLImage = forwardRef(function NineGLImage(props, ref) {
-  const { tMap, isVideo, src, imgRef } = props;
+  const { tMap, isVideo, src, imgRef, posterSrc } = props;
   const gl = useThree((s) => s.gl);
 
   useEffect(() => {
@@ -385,14 +450,14 @@ const NineGLImage = forwardRef(function NineGLImage(props, ref) {
   if (isVideo) {
     const VideoSource = src?.endsWith(".m3u8") ? WithStreamingTexture : WithVideoTexture;
     return (
-      <VideoSource imgRef={imgRef} src={src}>
+      <VideoSource imgRef={imgRef} src={src} posterSrc={posterSrc}>
         {(texture) => <NineGLImageImpl ref={ref} {...props} tMap={texture} />}
       </VideoSource>
     );
   }
 
   return (
-    <WithImageRefTexture imgRef={imgRef} src={src}>
+    <WithImageRefTexture imgRef={imgRef} src={src} posterSrc={posterSrc}>
       {(texture) => <NineGLImageImpl ref={ref} {...props} tMap={texture} />}
     </WithImageRefTexture>
   );

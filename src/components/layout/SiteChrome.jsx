@@ -54,7 +54,12 @@ function useLenis() {
     });
     useGlobalStore.setState({ lenis });
 
-    const raf = (time) => lenis.raf(time * 1000);
+    // Scroll first, then draw the GL canvas in the same tick so tracked
+    // planes always use this frame's scroll (Canvas.jsx: SyncWithLenisTicker).
+    const raf = (time) => {
+      lenis.raf(time * 1000);
+      useGlobalStore.getState().glAdvance?.(time * 1000);
+    };
     gsap.ticker.add(raf);
     gsap.ticker.lagSmoothing(0);
 

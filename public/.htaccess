@@ -23,7 +23,6 @@ ErrorDocument 410 /404.html
   RewriteRule ^(hier-zijn-we-goed-in|waarom-samenwerken|zo-werken-wij)/?$ /what-we-do/ [R=301,L]
   RewriteRule ^vacatures(/.*)?$ /werving/ [R=301,L]
   RewriteRule ^cases/koekela/?$ /project/koekela/ [R=301,L]
-  RewriteRule ^cases/rotterdam-topsport/?$ /project/rotterdam-topsport/ [R=301,L]
   RewriteRule ^(cases/de-grote-nederlandse-kunstkalender[^/]*|boeken/de-grote-nederlandse-kunstkalender)/?$ /project/de-grote-nederlandse-kunstkalender/ [R=301,L]
   RewriteRule ^cases/categorie/strategie/?$ /service/strategy/ [R=301,L]
   RewriteRule ^cases/categorie/creatie/?$ /service/campaign/ [R=301,L]
@@ -51,6 +50,9 @@ ErrorDocument 410 /404.html
   # Build output is content-hashed, so a URL never changes contents.
   <If "%{REQUEST_URI} =~ m#^/_astro/#">
     Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+  <If "%{REQUEST_URI} =~ m#^/posters/#">
+    Header set Cache-Control "public, max-age=604800"
   </If>
   <If "%{REQUEST_URI} =~ m#^/fonts/#">
     Header set Cache-Control "public, max-age=2592000"

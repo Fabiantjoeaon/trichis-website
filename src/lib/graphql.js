@@ -2,8 +2,8 @@ import { resolveWpGraphqlUrl } from "./wp-env.js";
 
 const endpoint = resolveWpGraphqlUrl(import.meta.env);
 
-const MAX_RETRIES = 4;
-const BASE_DELAY_MS = 500;
+const MAX_RETRIES = 5;
+const BASE_DELAY_MS = 1000;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -21,7 +21,11 @@ async function runQuery(query, variables) {
   try {
     response = await fetch(endpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "User-Agent": "trichis-site-build (+https://www.trichis.nl)",
+      },
       body: JSON.stringify({ query, variables }),
     });
   } catch (err) {
@@ -41,7 +45,21 @@ async function runQuery(query, variables) {
     throw error;
   }
 
-  const json = await response.json();
+  // A firewall or bot check in front of WordPress answers with an HTML page
+  // (status 200 or 403). Report what came back instead of a JSON parse error.
+  const body = await response.text();
+  let json;
+  try {
+    json = JSON.parse(body);
+  } catch {
+    const snippet = body.replace(/\s+/g, " ").slice(0, 300);
+    const error = new Error(
+      `[WPGraphQL] ${endpoint} answered HTTP ${response.status} ` +
+        `(${response.headers.get("content-type") || "no content-type"}) with something that is not JSON:\n${snippet}`,
+    );
+    error.retryable = true;
+    throw error;
+  }
 
   if (json.errors) {
     const messages = json.errors.map((e) => e.message).join("\n");

@@ -11,7 +11,7 @@
 // behaves as before for that video.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdirSync, readdirSync, readFileSync, statSync, existsSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -47,10 +47,20 @@ async function hasFfmpeg() {
   }
 }
 
+// Posters from the previous deploy (the workflow checks out the `deploy`
+// branch before building). Reusing them means a normal build does not touch
+// the videos on the server at all; only new videos are read.
+const cacheDir = process.env.POSTERS_CACHE_DIR;
+
 async function poster(rel) {
   const out = join(dist, "posters", `${rel}.jpg`);
   if (existsSync(out)) return "exists";
   mkdirSync(dirname(out), { recursive: true });
+  const cached = cacheDir && join(cacheDir, `${rel}.jpg`);
+  if (cached && existsSync(cached) && statSync(cached).size > 0) {
+    copyFileSync(cached, out);
+    return "reused";
+  }
   const src = `${uploadsBase}/${rel.split("/").map(encodeURIComponent).join("/")}`;
   for (const at of ["0.5", "0"]) {
     try {
@@ -84,10 +94,10 @@ for (const file of walk(dist)) {
 }
 
 const list = [...videos];
-const results = { ok: 0, exists: 0, failed: 0 };
+const results = { ok: 0, reused: 0, exists: 0, failed: 0 };
 const queue = [...list];
 await Promise.all(
-  Array.from({ length: 4 }, async () => {
+  Array.from({ length: 2 }, async () => {
     while (queue.length) {
       const rel = queue.shift();
       const r = await poster(rel);
@@ -97,5 +107,5 @@ await Promise.all(
   }),
 );
 console.log(
-  `[posters] ${list.length} videos: ${results.ok} posters written, ${results.exists} existing, ${results.failed} failed`,
+  `[posters] ${list.length} videos: ${results.reused} reused, ${results.ok} new, ${results.exists} existing, ${results.failed} failed`,
 );

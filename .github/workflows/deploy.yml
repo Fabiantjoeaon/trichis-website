@@ -44,6 +44,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check out previous deploy (reused posters)
+        run: |
+          if git ls-remote --exit-code --heads origin deploy >/dev/null; then
+            git fetch --depth=1 origin deploy
+            git worktree add -B deploy ../deploy-wt origin/deploy
+          else
+            git worktree add --orphan -b deploy ../deploy-wt
+          fi
+
       - uses: pnpm/action-setup@v4
         with:
           version: 9
@@ -67,6 +76,7 @@ jobs:
           PUBLIC_R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
           USE_SEED_DATA: "0"
           PUBLIC_USE_SEED_DATA: "0"
+          POSTERS_CACHE_DIR: ${{ github.workspace }}/../deploy-wt/posters
 
       - name: Sanity check build output
         run: |
@@ -82,12 +92,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git ls-remote --exit-code --heads origin deploy >/dev/null; then
-            git fetch --depth=1 origin deploy
-            git worktree add -B deploy ../deploy-wt origin/deploy
-          else
-            git worktree add --orphan -b deploy ../deploy-wt
-          fi
           rsync -a --delete --exclude .git --exclude .DS_Store dist/ ../deploy-wt/
           cd ../deploy-wt
           git add -A

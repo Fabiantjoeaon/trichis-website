@@ -36,6 +36,8 @@ function readEnv() {
       PUBLIC_WP_SOURCE: process.env.PUBLIC_WP_SOURCE,
       PUBLIC_WP_GRAPHQL_URL_LOCAL: process.env.PUBLIC_WP_GRAPHQL_URL_LOCAL,
       PUBLIC_WP_GRAPHQL_URL_FLYWHEEL: process.env.PUBLIC_WP_GRAPHQL_URL_FLYWHEEL,
+      PUBLIC_WP_GRAPHQL_URL_LIVE: process.env.PUBLIC_WP_GRAPHQL_URL_LIVE,
+      PUBLIC_WP_GRAPHQL_URL: process.env.PUBLIC_WP_GRAPHQL_URL,
       USE_SEED_DATA: process.env.USE_SEED_DATA,
     }).filter(([, v]) => v != null && v !== ""),
   );

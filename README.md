@@ -28,7 +28,8 @@ instead of raw GLSL. Content lives in a headless WordPress install
 
 Copy `.env.example` to `.env`. Key variables:
 
-- `PUBLIC_WP_SOURCE` — `local` or `flywheel`
+- `PUBLIC_WP_SOURCE` — `live` (default, www.trichis.nl/wp), `local` or `flywheel`
+- `PUBLIC_WP_GRAPHQL_URL_LIVE` — `https://www.trichis.nl/wp/graphql`
 - `PUBLIC_WP_GRAPHQL_URL_LOCAL` — `http://trichis.local/graphql`
 - `PUBLIC_WP_GRAPHQL_URL_FLYWHEEL` — `https://trichis.flywheelsites.com/graphql`
 - `USE_SEED_DATA` — `1` builds pages from the exported DatoCMS JSON instead of

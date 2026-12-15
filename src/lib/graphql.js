@@ -79,7 +79,7 @@ export async function gqlFetch(query, variables = {}) {
   if (!endpoint) {
     throw new Error(
       "[WPGraphQL] No GraphQL URL resolved. " +
-        "Set PUBLIC_WP_SOURCE (local|flywheel) and PUBLIC_WP_GRAPHQL_URL_LOCAL / PUBLIC_WP_GRAPHQL_URL_FLYWHEEL in .env",
+        "Set PUBLIC_WP_SOURCE (live|local|flywheel) and the matching PUBLIC_WP_GRAPHQL_URL_* in .env",
     );
   }
 

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
+import { resolveWpGraphqlUrl } from './src/lib/wp-env.js';
 import tailwind from '@astrojs/tailwind';
 
 function readEnv() {
@@ -22,15 +23,18 @@ function readEnv() {
 }
 
 const env = readEnv();
-const source = String(env.PUBLIC_WP_SOURCE || 'local').trim().toLowerCase();
-const graphql = ['flywheel', 'remote', 'staging', 'prod', 'production'].includes(source)
-  ? env.PUBLIC_WP_GRAPHQL_URL_FLYWHEEL || env.PUBLIC_WP_GRAPHQL_URL
-  : env.PUBLIC_WP_GRAPHQL_URL_LOCAL || env.PUBLIC_WP_GRAPHQL_URL;
-let wpOrigin = 'https://trichis.flywheelsites.com';
+const graphql = resolveWpGraphqlUrl(env);
+// Origin + the folder WordPress lives in (live: https://www.trichis.nl + /wp).
+let wpOrigin = 'https://www.trichis.nl';
+let wpBasePath = '/wp';
 try {
-  if (graphql) wpOrigin = new URL(graphql).origin;
+  if (graphql) {
+    const u = new URL(graphql);
+    wpOrigin = u.origin;
+    wpBasePath = u.pathname.replace(/\/graphql\/?$/, '').replace(/\/$/, '');
+  }
 } catch {
-  // keep Flywheel default
+  // keep the live default
 }
 
 let r2Origin = 'https://pub-6d1ccefa62e04dcf8d87eb9cf388173b.r2.dev';
@@ -68,7 +72,7 @@ export default defineConfig({
           changeOrigin: true,
           secure: true,
           rewrite: (path) =>
-            path.replace(/^\/wp-uploads/, '/wp-content/uploads'),
+            path.replace(/^\/wp-uploads/, `${wpBasePath}/wp-content/uploads`),
         },
         '/r2': {
           target: r2Origin,

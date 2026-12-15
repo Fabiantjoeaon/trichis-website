@@ -38,10 +38,18 @@ async function runQuery(query, variables) {
   }
 
   if (!response.ok) {
+    const snippet = (await response.text().catch(() => ""))
+      .replace(/\s+/g, " ")
+      .slice(0, 300);
     const error = new Error(
-      `[WPGraphQL] HTTP ${response.status} from ${endpoint}. Check that WPGraphQL is activated on your WordPress site.`,
+      `[WPGraphQL] HTTP ${response.status} from ${endpoint}` +
+        (snippet ? `:\n${snippet}` : "."),
     );
-    error.retryable = response.status >= 500 || response.status === 429;
+    // 403/429 here come from the server's firewall rate limiting the build,
+    // not from WordPress; they usually clear after a short wait.
+    error.retryable =
+      response.status >= 500 || response.status === 429 || response.status === 403;
+    error.blocked = response.status === 403 || response.status === 429;
     throw error;
   }
 
@@ -93,7 +101,38 @@ async function runQuery(query, variables) {
  * "Internal server error" GraphQL responses) with exponential backoff so a
  * single flaky request during a static build doesn't abort the whole build.
  */
+// During a build the same queries (site settings, page lists) are asked for
+// every page. Each distinct query goes to WordPress once per build, and at
+// most two at a time, so the build looks less like a burst to the server's
+// firewall (which answered 403 to back-to-back builds).
+const buildCache = new Map();
+const MAX_IN_FLIGHT = 2;
+let inFlight = 0;
+const waiting = [];
+
+async function limited(fn) {
+  if (inFlight >= MAX_IN_FLIGHT) await new Promise((r) => waiting.push(r));
+  inFlight++;
+  try {
+    return await fn();
+  } finally {
+    inFlight--;
+    waiting.shift()?.();
+  }
+}
+
 export async function gqlFetch(query, variables = {}) {
+  if (!import.meta.env.PROD) return gqlFetchUncached(query, variables);
+  const key = JSON.stringify([query, variables]);
+  if (!buildCache.has(key)) {
+    const pending = limited(() => gqlFetchUncached(query, variables));
+    buildCache.set(key, pending);
+    pending.catch(() => buildCache.delete(key));
+  }
+  return buildCache.get(key);
+}
+
+async function gqlFetchUncached(query, variables = {}) {
   if (!endpoint) {
     throw new Error(
       "[WPGraphQL] No GraphQL URL resolved. " +
@@ -108,7 +147,8 @@ export async function gqlFetch(query, variables = {}) {
     } catch (err) {
       lastError = err;
       if (!err.retryable || attempt === MAX_RETRIES) break;
-      const delay = BASE_DELAY_MS * 2 ** attempt;
+      // A firewall block needs longer than a flaky request: 10s, 20s, 40s…
+      const delay = Math.min(60_000, (err.blocked ? 10_000 : BASE_DELAY_MS) * 2 ** attempt);
       console.warn(
         `[WPGraphQL] transient error (attempt ${attempt + 1}/${MAX_RETRIES + 1}), retrying in ${delay}ms:\n${err.message}`,
       );

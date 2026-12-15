@@ -137,12 +137,30 @@ function trichis_deploy_fire($trigger = 'manual') {
     return $ok;
 }
 
+/**
+ * Fire the rebuild at the end of the request that changed content.
+ *
+ * This used to be a WP-Cron event 45s later, but WP-Cron only runs when
+ * someone requests a WordPress page. On a headless site nobody does once the
+ * editor closes the tab, so saved content could sit unpublished for hours.
+ * Now one dispatch goes out per request; GitHub Actions cancels a running
+ * build when a newer one starts, so quick successive saves still end in a
+ * single deploy of the latest content.
+ */
 function trichis_deploy_schedule($trigger = 'content update') {
+    static $queued = false;
+    if ($queued) return;
     if (!trichis_deploy_is_configured()) return;
     if (!trichis_deploy_auto_enabled()) return;
-    if (wp_next_scheduled(TRICHIS_DEPLOY_CRON_EVENT)) return;
+    $queued = true;
 
-    wp_schedule_single_event(time() + TRICHIS_DEPLOY_DELAY, TRICHIS_DEPLOY_CRON_EVENT, [$trigger]);
+    add_action('shutdown', function () use ($trigger) {
+        // Send the editor's response first, then talk to GitHub.
+        if (function_exists('fastcgi_finish_request')) {
+            @fastcgi_finish_request();
+        }
+        trichis_deploy_fire($trigger);
+    }, 100);
 }
 add_action(TRICHIS_DEPLOY_CRON_EVENT, 'trichis_deploy_fire', 10, 1);
 
@@ -267,7 +285,7 @@ function trichis_deploy_render_page() {
                                 <input type="checkbox" name="<?php echo esc_attr(TRICHIS_DEPLOY_AUTO_OPTION); ?>" value="1" <?php checked($auto); ?>>
                                 Rebuild automatically when content changes
                             </label>
-                            <p class="description">Edits made within <?php echo (int) TRICHIS_DEPLOY_DELAY; ?>s of each other are grouped into a single build. Override with <code>TRICHIS_NETLIFY_AUTO_DEPLOY</code>.</p>
+                            <p class="description">Each save starts a build right away; a newer build replaces one that is still running. Override with <code>TRICHIS_NETLIFY_AUTO_DEPLOY</code>.</p>
                         <?php endif; ?>
                     </td>
                 </tr>

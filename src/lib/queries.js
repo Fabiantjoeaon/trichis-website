@@ -177,6 +177,7 @@ function blockFragments(prefix, blocks, hasField = () => true) {
     home_what_we_do: `
       ... on ${prefix}HomeWhatWeDoLayout {
         ${hasField(`${prefix}HomeWhatWeDoLayout`, "glyphMedia") ? `glyphMedia { ${MEDIA} }` : ""}
+        ${hasField(`${prefix}HomeWhatWeDoLayout`, "glyphHideOnMobile") ? "glyphMobilePosition glyphHideOnMobile" : ""}
         sectionTitle
         intro
         services {
@@ -193,6 +194,7 @@ function blockFragments(prefix, blocks, hasField = () => true) {
           hasField(`${prefix}HomeWhatWeveCreatedLayout`, "projectRows")
             ? `projectRows {
           projectSlug width alignment imageRatio glyphEnabled glyphPosition glyphWidth glyphRotation glyphFlip
+          ${hasField(`${prefix}HomeWhatWeDoLayout`, "glyphHideOnMobile") ? "glyphMobilePosition glyphMobileWidth glyphHideOnMobile" : ""}
           glyphMedia { ${MEDIA} }
         }`
             : ""

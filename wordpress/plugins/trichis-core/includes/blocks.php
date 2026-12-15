@@ -645,6 +645,14 @@ function trichis_block_home_what_we_do(string $ctx): array {
         'display'    => 'block',
         'sub_fields' => [
             trichis_block_glyph($ctx, 'home_what_we_do'),
+            trichis_bf($ctx, 'home_what_we_do', 'glyph_mobile_position', [
+                'label' => 'Glyph position on mobile', 'type' => 'select', 'wrapper' => ['width' => '50'],
+                'choices' => ['right' => 'Below the intro, right', 'center' => 'Below the intro, centred', 'left' => 'Below the intro, left'],
+                'default_value' => 'right',
+            ]),
+            trichis_bf($ctx, 'home_what_we_do', 'glyph_hide_on_mobile', [
+                'label' => 'Hide glyph on mobile', 'type' => 'true_false', 'ui' => 1, 'wrapper' => ['width' => '50'],
+            ]),
             trichis_bf($ctx, 'home_what_we_do', 'section_title', [
                 'label'   => 'Section title',
                 'type'    => 'text',
@@ -728,6 +736,18 @@ function trichis_block_home_what_weve_created(string $ctx): array {
                     ]),
                     trichis_bf($ctx, 'home_what_weve_created', 'glyph_flip', [
                         'label' => 'Mirror glyph horizontally', 'type' => 'true_false', 'ui' => 1,
+                    ]),
+                    trichis_bf($ctx, 'home_what_weve_created', 'glyph_mobile_position', [
+                        'label' => 'Glyph position on mobile', 'type' => 'select', 'wrapper' => ['width' => '33'],
+                        'choices' => ['' => 'Same as desktop', 'top-left' => 'Top left', 'top-right' => 'Top right', 'bottom-left' => 'Bottom left', 'bottom-right' => 'Bottom right'],
+                        'default_value' => '', 'allow_null' => 1,
+                    ]),
+                    trichis_bf($ctx, 'home_what_weve_created', 'glyph_mobile_width', [
+                        'label' => 'Glyph size on mobile (35 = standard)', 'type' => 'number', 'min' => 10, 'max' => 60,
+                        'instructions' => 'Leave blank to use the desktop size.', 'wrapper' => ['width' => '33'],
+                    ]),
+                    trichis_bf($ctx, 'home_what_weve_created', 'glyph_hide_on_mobile', [
+                        'label' => 'Hide glyph on mobile', 'type' => 'true_false', 'ui' => 1, 'wrapper' => ['width' => '33'],
                     ]),
                 ],
             ]),

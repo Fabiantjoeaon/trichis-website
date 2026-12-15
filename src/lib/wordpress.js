@@ -226,6 +226,8 @@ function mapBlock(typename, block) {
     case "HomewhatwedoRecord":
       return {
         glyphMedia: mapMedia(block.glyphMedia),
+        glyphMobilePosition: choice(block.glyphMobilePosition),
+        glyphHideOnMobile: !!block.glyphHideOnMobile,
         sectionTitle: block.sectionTitle,
         intro: block.intro,
         services: (block.services ?? []).map((s) => ({
@@ -240,6 +242,7 @@ function mapBlock(typename, block) {
         projectRows: (block.projectRows ?? []).map((row) => ({
           ...row, projectSlug: choice(row.projectSlug), alignment: choice(row.alignment),
           imageRatio: choice(row.imageRatio), glyphPosition: choice(row.glyphPosition),
+          glyphMobilePosition: choice(row.glyphMobilePosition),
           glyphMedia: mapMedia(row.glyphMedia),
         })),
         ctaText: block.ctaText,

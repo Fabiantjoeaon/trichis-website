@@ -15,12 +15,17 @@ export default function HomeWhatWeveCreated({ data, projects = [] }) {
           const media = project.featuredImage || project.coverImage;
           const alignment = ["left", "center", "right"].includes(row.alignment) ? row.alignment : "left";
           const ratio = { landscape: "5 / 3", square: "1", portrait: "4 / 5", wide: "8 / 3", original: "auto" }[row.imageRatio] || "5 / 3";
-          const position = ["top-left", "top-right", "bottom-left", "bottom-right"].includes(row.glyphPosition) ? row.glyphPosition : "top-right";
+          const positions = ["top-left", "top-right", "bottom-left", "bottom-right"];
+          const position = positions.includes(row.glyphPosition) ? row.glyphPosition : "top-right";
+          const mobilePosition = positions.includes(row.glyphMobilePosition) ? row.glyphMobilePosition : position;
+          const glyphWidth = boundedNumber(row.glyphWidth, 35, 10, 60);
+          const glyphMobileWidth = boundedNumber(row.glyphMobileWidth, glyphWidth, 10, 60);
           return (
             <div className={`home-work__row home-work__row--${alignment}`} key={`${project.slug}-${index}`}
               style={{ "--project-width": `${boundedNumber(row.width, 66, 20, 100)}%`, "--project-ratio": ratio }}>
-              {row.glyphEnabled && <HomeGlyph variant={position.endsWith("left") ? "work-left" : "work-right"} media={row.glyphMedia} className={`home-work__glyph home-work__glyph--${position}`}
-                style={{ "--glyph-size": `calc(var(--glyph-base-size) * ${boundedNumber(row.glyphWidth, 35, 10, 60) / 35})`,
+              {row.glyphEnabled && <HomeGlyph variant={position.endsWith("left") ? "work-left" : "work-right"} media={row.glyphMedia} className={`home-work__glyph home-work__glyph--${position} home-work__glyph--m-${mobilePosition}${row.glyphHideOnMobile ? " home-glyph--hide-mobile" : ""}`}
+                style={{ "--glyph-size": `calc(var(--glyph-base-size) * ${glyphWidth / 35})`,
+                  "--glyph-mobile-size": `calc(var(--glyph-base-size) * ${glyphMobileWidth / 35})`,
                   "--glyph-rotation": `${boundedNumber(row.glyphRotation, 0, -180, 180)}deg`,
                   "--glyph-flip": row.glyphFlip ? -1 : 1 }} />}
               <TransitionLink className="home-work__project" href={`/project/${project.slug}`}>

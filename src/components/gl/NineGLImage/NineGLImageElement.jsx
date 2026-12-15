@@ -65,39 +65,47 @@ function currentCandidateWidth(imgEl) {
 }
 
 /**
- * Point `sizes` at the CSS width the image needs to cover its box at the GL
- * canvas resolution. object-fit: cover on a tall box needs a much wider image
- * than the box itself (a landscape photo in a portrait phone hero), which a
- * plain vw hint never accounts for. Only ever asks for more pixels than are
- * already loaded, so it never swaps a sharp image for a softer one.
+ * Pick the image file for the GL texture in JS: the smallest srcset candidate
+ * that covers the element's box (object-fit: cover, so a tall box on a phone
+ * needs a wider file than the box) at the canvas pixel ratio. Only ever
+ * upgrades. The tracker <img>'s `sizes` is pointed at the same width so the
+ * browser downloads that same file once and the texture loads it from cache.
  */
-function useCoverSizes(boxRef, imgRef, { enabled, mediaWidth, mediaHeight }) {
+function useTextureSrc(boxRef, imgRef, { candidates, fallback, enabled, mediaWidth, mediaHeight }) {
+  const [url, setUrl] = useState(null);
+  const chosenWidth = useRef(0);
+
+  useEffect(() => {
+    chosenWidth.current = 0;
+    setUrl(null);
+  }, [fallback]);
+
   useEffect(() => {
     if (!enabled) return;
+    const list = (candidates || []).filter((c) => c?.url && c?.width > 0).sort((x, y) => x.width - y.width);
     const update = () => {
       const box = boxRef.current;
-      const imgEl = imgRef.current;
-      if (!box || !imgEl || !imgEl.srcset) return;
+      if (!box) return;
       // Layout size, not getBoundingClientRect: entrance and page
       // transitions scale these boxes, which would ask for far too few pixels.
-      const r = { width: box.offsetWidth, height: box.offsetHeight };
-      if (!r.width || !r.height) return;
+      const w = box.offsetWidth;
+      const h = box.offsetHeight;
+      if (!w || !h) return;
+      if (!list.length) {
+        setUrl(fallback);
+        return;
+      }
       const aspect =
         Number(mediaWidth) > 0 && Number(mediaHeight) > 0
           ? Number(mediaWidth) / Number(mediaHeight)
-          : imgEl.naturalWidth && imgEl.naturalHeight
-            ? imgEl.naturalWidth / imgEl.naturalHeight
-            : r.width / r.height;
-      const coverCssWidth = Math.max(r.width, r.height * aspect);
-      const dpr = window.devicePixelRatio || 1;
-      const neededPx = coverCssWidth * glPixelRatio();
-      const loadedPx = imgEl.complete ? currentCandidateWidth(imgEl) : 0;
-      if (loadedPx && neededPx <= loadedPx * 1.05) return;
-      // The browser multiplies `sizes` by devicePixelRatio when choosing.
-      const sizesPx = Math.ceil(neededPx / dpr);
-      if (imgEl.dataset.sizesPx && Number(imgEl.dataset.sizesPx) >= sizesPx) return;
-      imgEl.dataset.sizesPx = String(sizesPx);
-      imgEl.sizes = `${sizesPx}px`;
+          : w / h;
+      const needed = Math.max(w, h * aspect) * glPixelRatio();
+      const pick = list.find((c) => c.width >= needed * 0.95) || list[list.length - 1];
+      if (pick.width <= chosenWidth.current) return;
+      chosenWidth.current = pick.width;
+      const imgEl = imgRef.current;
+      if (imgEl) imgEl.sizes = `${Math.ceil(pick.width / (window.devicePixelRatio || 1))}px`;
+      setUrl(pick.url);
     };
     update();
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
@@ -107,7 +115,42 @@ function useCoverSizes(boxRef, imgRef, { enabled, mediaWidth, mediaHeight }) {
       ro?.disconnect();
       window.removeEventListener("resize", update);
     };
-  }, [enabled, boxRef, imgRef, mediaWidth, mediaHeight]);
+  }, [enabled, boxRef, imgRef, candidates, fallback, mediaWidth, mediaHeight]);
+
+  return url;
+}
+
+/**
+ * Shown in the DOM straight from the server HTML, before the GL canvas,
+ * texture or video exist: a tinted block with the poster (video) or a small
+ * preview (image) on top. Fades out when the GL plane starts its entrance.
+ */
+function MediaPlaceholder({ posterSrc, hidden }) {
+  return (
+    <span
+      className="gl-media-placeholder"
+      aria-hidden="true"
+      style={{
+        position: "absolute",
+        inset: 0,
+        overflow: "hidden",
+        pointerEvents: "none",
+        background: "var(--color-backgroundAccent)",
+        opacity: hidden ? 0 : 1,
+        transition: "opacity 0.6s ease",
+      }}
+    >
+      {posterSrc && (
+        <img
+          src={posterSrc}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }}
+        />
+      )}
+    </span>
+  );
 }
 
 /** Poster for a WordPress upload video: generated at build time (scripts/generate-posters.mjs). */
@@ -312,6 +355,8 @@ const GLImageElement = forwardRef(function GLImageElement(
     width: mediaWidth,
     height: mediaHeight,
     url: _url,
+    candidates,
+    posterSrc,
     ...props
   },
   ref,
@@ -389,11 +434,23 @@ const GLImageElement = forwardRef(function GLImageElement(
     },
   });
 
-  useCoverSizes(el, img, {
-    enabled: !isVideo && !!srcSet,
+  const textureSrc = useTextureSrc(el, img, {
+    candidates,
+    fallback: src,
+    enabled: !isVideo && !!src,
     mediaWidth,
     mediaHeight,
   });
+
+  // Placeholder until the GL plane shows. The wrapper needs a positioning
+  // context for it, unless its own CSS already gives one.
+  const [shown, setShown] = useState(false);
+  const onShown = useCallback(() => setShown(true), []);
+  useEffect(() => setShown(false), [src]);
+  useEffect(() => {
+    const box = el.current;
+    if (box && getComputedStyle(box).position === "static") box.style.position = "relative";
+  }, []);
 
   const onTextureReadyRef = useRef(onTextureReady);
   onTextureReadyRef.current = onTextureReady;
@@ -425,7 +482,13 @@ const GLImageElement = forwardRef(function GLImageElement(
 
   return (
     <>
-      <div className={className} ref={el}>
+      <div
+        className={className}
+        ref={el}
+        onMouseEnter={() => internalRef.current?.domPointer?.(true)}
+        onMouseLeave={() => internalRef.current?.domPointer?.(false)}
+      >
+        <MediaPlaceholder posterSrc={posterSrc} hidden={shown} />
         {!isVideo && src && (
           <img
             className="gl-image-sizer"
@@ -479,6 +542,9 @@ const GLImageElement = forwardRef(function GLImageElement(
             imgRef={img}
             isVideo={isVideo}
             src={src}
+            textureSrc={textureSrc}
+            posterSrc={posterSrc}
+            onShown={onShown}
             imageWidth={Number(mediaWidth) || 0}
             imageHeight={Number(mediaHeight) || 0}
             {...props}
@@ -513,7 +579,16 @@ const NineGLImageElement = forwardRef(function NineGLImageElement(
     () => (props.isVideo ? videoPosterSrc(src) : imagePreviewSrc(props.srcSet, src)),
     [props.isVideo, props.srcSet, src],
   );
-  const next = { ...props, src, srcSet, posterSrc };
+  const candidates = useMemo(
+    () =>
+      props.isVideo || !Array.isArray(props.srcSet)
+        ? null
+        : props.srcSet
+            .filter((c) => c?.url && c?.width)
+            .map((c) => ({ url: getProcessedSrc(c.url), width: Number(c.width) })),
+    [props.isVideo, props.srcSet],
+  );
+  const next = { ...props, src, srcSet, posterSrc, candidates };
 
   if (noWebGLImages) {
     return <DOMFallback ref={ref} {...next} />;

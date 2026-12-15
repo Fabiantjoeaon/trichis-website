@@ -104,7 +104,9 @@ export default function HomeWhatWeDo({ data, currentService } = {}) {
       <SplitText tag="h2" animateOnScroll>{data?.sectionTitle}</SplitText>
       <div className="home-services__intro">
         <SplitText tag="div" className="home-copy" animateOnScroll>{data?.intro}</SplitText>
-        <HomeGlyph variant="services" className="home-services__glyph" media={data?.glyphMedia} />
+        <HomeGlyph variant="services"
+          className={`home-services__glyph home-services__glyph--m-${["left", "center", "right"].includes(data?.glyphMobilePosition) ? data.glyphMobilePosition : "right"}${data?.glyphHideOnMobile ? " home-glyph--hide-mobile" : ""}`}
+          media={data?.glyphMedia} />
       </div>
       {services.length > 0 && (
         <>

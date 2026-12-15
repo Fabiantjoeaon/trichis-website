@@ -34,7 +34,7 @@ import {
   greyscale,
   mapRange,
 } from "@/lib/gl/shaderChunks";
-import { useImageAsTexture } from "@/lib/gl/useImageAsTexture";
+import { useUrlTexture } from "@/lib/gl/useUrlTexture";
 import { useVideoAsTexture, getTextureVideo } from "@/lib/gl/useVideoAsTexture";
 import { playVideo, pauseVideo } from "@/lib/playVideo";
 import useAnimation from "@/hooks/useAnimation";
@@ -163,8 +163,11 @@ const NineGLImageImpl = forwardRef(function NineGLImageImpl(
     imageWidth = 0,
     imageHeight = 0,
     posterSrc: _posterSrc,
+    textureSrc: _textureSrc,
     imgRef: _imgRef,
     isVideo: _isVideo,
+    track,
+    onShown,
     ...props
   },
   ref,
@@ -174,6 +177,7 @@ const NineGLImageImpl = forwardRef(function NineGLImageImpl(
   const group = useRef();
   const overlay = useRef();
   const visible = useRef(false);
+  const hovered = useRef(false);
   const hasAnimatedIn = useRef(false);
   const [rot, _rot] = useMemo(() => [new Vector2(), new Vector2()], []);
 
@@ -299,6 +303,7 @@ const NineGLImageImpl = forwardRef(function NineGLImageImpl(
         visible.current = true;
         mesh.current.visible = true;
       }
+      onShown?.();
     },
     animateOut: () => {
       if (!mesh.current || !visible.current) return;
@@ -318,6 +323,14 @@ const NineGLImageImpl = forwardRef(function NineGLImageImpl(
       const el = getTextureVideo(tMap);
       if (el) el.currentTime = time;
     },
+    // Hover comes from the DOM element (NineGLImageElement), not from a
+    // raycast against the mesh: the hover tilt moves the mesh's edges, so at
+    // an edge the ray kept flipping between hit and miss and the image shook.
+    domPointer: (over) => {
+      hovered.current = over;
+      if (over) handlePointerOver(null, false);
+      else handlePointerOut(null, false);
+    },
     triggerPointerOver: () => handlePointerOver(null, true),
     triggerPointerOut: () => handlePointerOut(null, true),
     getElementSize: () => scale,
@@ -325,19 +338,14 @@ const NineGLImageImpl = forwardRef(function NineGLImageImpl(
 
   useFrame((state, delta) => {
     if (!useHover || !inViewport || isMobileLayout || !group.current) return;
-    const { raycaster, camera } = state;
-    raycaster.setFromCamera(
-      { x: mouseState.normalized.x, y: mouseState.normalized.y },
-      camera,
-    );
-    const hits = mesh.current
-      ? raycaster.intersectObject(mesh.current, true)
-      : [];
-    if (hits.length > 0) {
-      mesh.current.updateWorldMatrix(true, false);
-      _local.copy(hits[0].point);
-      mesh.current.worldToLocal(_local);
-      rot.set(_local.x, _local.y);
+    // Tilt from the pointer's position over the (untransformed) DOM element,
+    // in the same -0.5..0.5 range the mesh-local raycast used to give.
+    const box = hovered.current ? track?.current : null;
+    if (box) {
+      const r = box.getBoundingClientRect();
+      const x = (mouseState.mouse.x - r.left) / (r.width || 1) - 0.5;
+      const y = 0.5 - (mouseState.mouse.y - r.top) / (r.height || 1);
+      rot.set(Math.max(-0.5, Math.min(0.5, x)), Math.max(-0.5, Math.min(0.5, y)));
     } else {
       rot.set(0, 0);
     }
@@ -360,8 +368,6 @@ const NineGLImageImpl = forwardRef(function NineGLImageImpl(
         scale={[sx, sy, 1]}
         geometry={sharedGeometry}
         visible={false}
-        onPointerOver={handlePointerOver}
-        onPointerOut={handlePointerOut}
       >
         <primitive object={built.material} attach="material" />
       </mesh>
@@ -430,15 +436,15 @@ function WithVideoTexture({ imgRef, src, posterSrc, children }) {
   return current ? children(current) : null;
 }
 
-function WithImageRefTexture({ imgRef, src, posterSrc, children }) {
-  const texture = useImageAsTexture(imgRef, src);
+function WithImageRefTexture({ textureSrc, posterSrc, children }) {
+  const texture = useUrlTexture(textureSrc);
   const poster = usePosterTexture(posterSrc, !!texture);
   const current = texture || poster;
   return current ? children(current) : null;
 }
 
 const NineGLImage = forwardRef(function NineGLImage(props, ref) {
-  const { tMap, isVideo, src, imgRef, posterSrc } = props;
+  const { tMap, isVideo, src, imgRef, posterSrc, textureSrc } = props;
   const gl = useThree((s) => s.gl);
 
   useEffect(() => {
@@ -457,7 +463,7 @@ const NineGLImage = forwardRef(function NineGLImage(props, ref) {
   }
 
   return (
-    <WithImageRefTexture imgRef={imgRef} src={src} posterSrc={posterSrc}>
+    <WithImageRefTexture textureSrc={textureSrc} posterSrc={posterSrc}>
       {(texture) => <NineGLImageImpl ref={ref} {...props} tMap={texture} />}
     </WithImageRefTexture>
   );

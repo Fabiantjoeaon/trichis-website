@@ -636,3 +636,17 @@ html[data-theme="dark"] .home-about__card::before {
     transform: none;
   }
 }
+
+/* Glyph options for phones (set per glyph in WordPress). */
+@media (max-width: 711px) {
+  .home-glyph--hide-mobile { display: none !important; }
+  .home-work__glyph { --glyph-size: var(--glyph-mobile-size) !important; }
+  .home-work__glyph--m-top-left { left: 0; right: auto; top: -22%; bottom: auto; }
+  .home-work__glyph--m-top-right { right: 0; left: auto; top: 0; bottom: auto; }
+  .home-work__glyph--m-bottom-left { left: 0; right: auto; bottom: 6%; top: auto; }
+  .home-work__glyph--m-bottom-right { right: 0; left: auto; bottom: 6%; top: auto; }
+}
+@media (max-width: 600px) {
+  .home-services__glyph--m-left { margin: 24px auto 0 0; }
+  .home-services__glyph--m-center { margin: 24px auto 0; }
+}

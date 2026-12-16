@@ -75,7 +75,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url).href;
     <slot name="head" />
   </head>
   <body>
-    <!-- Covers the page before the React loader hydrates (nine-ca pattern) -->
+    <!-- Covers the page before the React loader hydrates -->
     <div class="loader-background"></div>
 
     <SiteChrome

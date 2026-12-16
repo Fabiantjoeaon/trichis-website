@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: Trichis Core
- * Description: Content model for the Trichis headless site: post types, taxonomies, the shared block library, ACF field groups, site settings, admin menu, the forms REST adapter and the DatoCMS seeder.
+ * Description: Content model for the Trichis headless site: post types, taxonomies, the shared block library, ACF field groups, site settings, admin menu, the forms REST adapter with one notification recipient, headless redirects and the seeder.
  * Version: 1.0.0
  */
 
@@ -20,6 +20,9 @@ require_once TRICHIS_CORE_DIR . '/includes/field-groups/seo.php';
 require_once TRICHIS_CORE_DIR . '/includes/options.php';
 require_once TRICHIS_CORE_DIR . '/includes/admin-menu.php';
 require_once TRICHIS_CORE_DIR . '/includes/rest-forms.php';
+require_once TRICHIS_CORE_DIR . '/includes/forms-recipient.php';
+require_once TRICHIS_CORE_DIR . '/includes/headless.php';
+require_once TRICHIS_CORE_DIR . '/includes/content-cleanup.php';
 require_once TRICHIS_CORE_DIR . '/includes/deploy.php';
 require_once TRICHIS_CORE_DIR . '/includes/pull-deploy.php';
 

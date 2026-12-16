@@ -12,9 +12,13 @@
  *  - AF then auto-creates an `af_entry` post (visible under Forms → Entries),
  *    sends emails configured per-form by editors, and fires any AF integrations.
  *
- * The two site forms (quickscan, contact — previously Netlify Forms in
- * nine-ca) are bootstrapped on activation; their field groups are created by
- * the seeder from the DatoCMS FormSection definitions.
+ * The two site forms (quickscan, contact) are bootstrapped on activation;
+ * their field groups are created by the seeder.
+ *
+ * The fields a visitor sees come from the form block in the CMS. Values the
+ * AF field group does not define (or every value, when the form has no field
+ * group at all) are still stored on the entry, so nothing a visitor submits
+ * is lost. Notifications: see forms-recipient.php.
  *
  * AF is REQUIRED. If it is deactivated the REST endpoint returns 503 and an
  * admin notice explains how to recover.
@@ -133,20 +137,29 @@ function trichis_handle_form_submission(WP_REST_Request $request) {
     }
 
     $field_groups = af_get_form_field_groups($form_key);
-    if (!$field_groups) {
-        return new WP_Error(
-            'form_no_fields',
-            sprintf('Form "%s" has no fields. Attach an ACF field group to it in the AF admin.', $form_key),
-            ['status' => 500]
-        );
-    }
 
     $body = (array) ($request->get_json_params() ?: $request->get_body_params());
 
-    [$af_fields, $values, $errors] = trichis_build_af_fields($field_groups, $body);
+    [$af_fields, $values, $errors] = trichis_build_af_fields($field_groups ?: [], $body);
+    [$extra, $extra_errors]        = trichis_collect_extra_values($body, $values);
+    $errors = array_merge($errors, $extra_errors);
 
     if ($errors) {
         return new WP_REST_Response(['ok' => false, 'errors' => $errors], 422);
+    }
+    if (!$values && !$extra) {
+        return new WP_REST_Response(['ok' => false, 'errors' => ['form' => 'Empty submission.']], 422);
+    }
+
+    // No AF field group: store the submitted values on an entry ourselves.
+    if (!$field_groups) {
+        $entry_id = trichis_create_plain_entry($form['key'], $extra);
+        return new WP_REST_Response([
+            'ok'              => (bool) $entry_id,
+            'entry_id'        => $entry_id,
+            'success_message' => $form['display']['success_message'] ?? '',
+            'values'          => $extra,
+        ], $entry_id ? 201 : 500);
     }
 
     // Populate AF()->submission so af_save_all_fields(), AF emails and any
@@ -173,6 +186,11 @@ function trichis_handle_form_submission(WP_REST_Request $request) {
     do_action('af/form/submission/key=' . $form['key'], $form, $af_fields, $args);
 
     $entry_id = AF()->submission['entry'] ?? 0;
+    if ($entry_id) {
+        foreach ($extra as $name => $value) {
+            update_post_meta($entry_id, $name, $value);
+        }
+    }
 
     return new WP_REST_Response([
         'ok'              => true,
@@ -244,6 +262,80 @@ function trichis_build_af_fields(array $field_groups, array $body): array {
 
     return [$af_fields, $values, $errors];
 }
+
+/**
+ * Submitted values that are not fields of the AF field group.
+ *
+ * @return array{0: array<string, string>, 1: array<string, string>} [values, errors]
+ */
+function trichis_collect_extra_values(array $body, array $known): array {
+    $values = [];
+    $errors = [];
+    foreach ($body as $raw_name => $raw) {
+        $name = sanitize_key((string) $raw_name);
+        if ($name === '' || $name[0] === '_' || $name === 'entry_form' || array_key_exists($name, $known)) continue;
+        if (count($values) >= 30) break;
+
+        if (is_array($raw)) {
+            $raw = implode(', ', array_filter(array_map(fn($v) => is_scalar($v) ? (string) $v : '', $raw), 'strlen'));
+        }
+        if (!is_scalar($raw)) continue;
+        $value = mb_substr(sanitize_textarea_field((string) $raw), 0, 5000);
+        if ($value === '') continue;
+
+        if (strpos($name, 'email') !== false && !is_email($value)) {
+            $errors[$name] = sprintf('%s must be a valid email.', $name);
+            continue;
+        }
+        $values[$name] = $value;
+    }
+    return [$values, $errors];
+}
+
+// Entry for a form without an AF field group, in the same shape AF uses.
+function trichis_create_plain_entry(string $form_key, array $values): int {
+    $entry_id = wp_insert_post([
+        'post_type'   => 'af_entry',
+        'post_status' => 'publish',
+        'post_title'  => '',
+    ], true);
+    if (is_wp_error($entry_id) || !$entry_id) return 0;
+
+    wp_update_post(['ID' => $entry_id, 'post_title' => '#' . $entry_id]);
+    update_post_meta($entry_id, 'entry_form', $form_key);
+    update_post_meta($entry_id, 'entry_submission_date', current_time('mysql'));
+    foreach ($values as $name => $value) {
+        update_post_meta($entry_id, $name, $value);
+    }
+    return (int) $entry_id;
+}
+
+// One-time repair: choice fields whose options were imported as one
+// comma-separated choice ("A,B,C") get one choice per option.
+add_action('acf/init', function () {
+    if (get_option('trichis_form_choices_split_v1') || !function_exists('af_get_form_field_groups')) return;
+    if (!add_option('trichis_form_choices_split_v1', 'running', '', false)) return;
+
+    foreach (TRICHIS_FORM_KEYS as $key) {
+        foreach ((array) af_get_form_field_groups($key) as $group) {
+            foreach ((array) acf_get_fields($group) as $field) {
+                if (!in_array($field['type'] ?? '', ['checkbox', 'radio', 'select'], true)) continue;
+                $choices = (array) ($field['choices'] ?? []);
+                if (count($choices) !== 1) continue;
+                $only = (string) array_key_first($choices);
+                if (strpos($only, ',') === false) continue;
+
+                $split = [];
+                foreach (array_filter(array_map('trim', explode(',', $only)), 'strlen') as $option) {
+                    $split[$option] = $option;
+                }
+                $field['choices'] = $split;
+                acf_update_field($field);
+            }
+        }
+    }
+    update_option('trichis_form_choices_split_v1', gmdate('c'), false);
+}, 30);
 
 // Bootstrap the site form posts on activation so the seeder / editors can
 // attach field groups to them. Runs again on admin loads as a self-heal.

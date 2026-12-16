@@ -58,7 +58,10 @@ function useLenis() {
     // planes always use this frame's scroll (Canvas.jsx: SyncWithLenisTicker).
     const raf = (time) => {
       lenis.raf(time * 1000);
-      useGlobalStore.getState().glAdvance?.(time * 1000);
+      // R3F's advance() takes SECONDS with frameloop="never" (it sets
+      // clock.elapsedTime to it and derives delta from it). Milliseconds made
+      // every delta ~1000x too large, so lerps snapped instead of easing.
+      useGlobalStore.getState().glAdvance?.(time);
     };
     gsap.ticker.add(raf);
     gsap.ticker.lagSmoothing(0);

@@ -387,13 +387,23 @@ add_action('acf/init', function () {
     // so its copy has to resolve from settings alone.
     acf_add_local_field_group([
         'key'    => 'group_site_not_found',
-        'title'  => '404 page',
+        'title'  => '404-pagina (pagina niet gevonden)',
         'fields' => [
             [
                 'key'   => 'field_not_found_title',
                 'label' => 'Title',
                 'name'  => 'not_found_title',
                 'type'  => 'text',
+                'instructions' => 'Shown when a visitor opens an address that does not exist.',
+            ],
+            [
+                'key'          => 'field_not_found_body',
+                'label'        => 'Text',
+                'name'         => 'not_found_body',
+                'type'         => 'textarea',
+                'rows'         => 4,
+                'new_lines'    => '',
+                'instructions' => 'Smaller text below the title. Each line becomes its own line on the page.',
             ],
             [
                 'key'     => 'field_not_found_cta_text',
@@ -457,3 +467,22 @@ add_action('acf/init', function () {
         'graphql_field_name' => 'uiStrings',
     ]);
 });
+
+
+// One-time defaults for the 404 copy the client supplied (Dec 2026). Runs
+// once; after that the fields are only changed in WP Admin → Site Settings.
+add_action('acf/init', function () {
+    if (get_option('trichis_not_found_defaults_v1') || !function_exists('update_field')) return;
+    if (trim((string) get_field('not_found_body', 'option')) === '') {
+        update_field('field_not_found_body',
+            "Sommige verhalen verdienen een podium. Deze pagina heeft dat van ons nog niet gekregen.\nGelukkig staat er genoeg anders op het programma.",
+            'option');
+    }
+    if (in_array(trim((string) get_field('not_found_cta_text', 'option')), ['', 'Terug naar home'], true)) {
+        update_field('field_not_found_cta_text', 'Terug naar home →', 'option');
+    }
+    if (trim((string) get_field('not_found_cta_link', 'option')) === '') {
+        update_field('field_not_found_cta_link', '/', 'option');
+    }
+    update_option('trichis_not_found_defaults_v1', 1, false);
+}, 20);

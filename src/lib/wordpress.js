@@ -517,6 +517,7 @@ export async function getSiteSettings() {
     },
     notFound: {
       title: s.notFound?.notFoundTitle ?? "",
+      body: s.notFound?.notFoundBody ?? "",
       ctaText: s.notFound?.notFoundCtaText ?? "",
       ctaLink: s.notFound?.notFoundCtaLink ?? "",
     },

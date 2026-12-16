@@ -122,6 +122,7 @@ export async function getSiteSettings() {
     },
     notFound: {
       title: site.notFound?.not_found_title ?? "",
+      body: site.notFound?.not_found_body ?? "",
       ctaText: site.notFound?.not_found_cta_text ?? "",
       ctaLink: site.notFound?.not_found_cta_link ?? "",
     },

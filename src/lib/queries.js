@@ -569,6 +569,7 @@ export const siteSettingsQuery = (hasField = () => true) => /* GraphQL */ `
       }
       notFound {
         notFoundTitle
+        notFoundBody
         notFoundCtaText
         notFoundCtaLink
       }

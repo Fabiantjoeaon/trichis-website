@@ -1,24 +1,38 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import TransitionLink from "@/components/ui/TransitionLink.jsx";
+import BorderedIcon from "@/components/ui/BorderedIcon.jsx";
 import { getSiteSettings } from "@/lib/content";
 
+// All copy comes from WP Admin → Site Settings → "404-pagina".
 let notFound = {};
 try {
   notFound = (await getSiteSettings()).notFound ?? {};
 } catch {
   // settings unavailable — render the shell without copy
 }
+const bodyLines = String(notFound.body ?? "")
+  .split(/\r?\n/)
+  .map((line) => line.trim())
+  .filter(Boolean);
+// The bordered button already draws the arrow.
+const ctaLabel = String(notFound.ctaText ?? "").replace(/\s*[→>]+\s*$/, "");
 ---
 
 <BaseLayout title={notFound.title} seo={{ noindex: true }} showFooter={false}>
   <section class="inner-width section-top section-bottom not-found">
     <h1>{notFound.title}</h1>
     {
-      notFound.ctaText && (
-        <TransitionLink client:load href={notFound.ctaLink || "/"}>
-          {notFound.ctaText}
-        </TransitionLink>
+      bodyLines.length > 0 && (
+        <div class="not-found__body">
+          {bodyLines.map((line) => <p>{line}</p>)}
+        </div>
+      )
+    }
+    {
+      ctaLabel && (
+        <div class="not-found__cta">
+          <BorderedIcon client:load href={notFound.ctaLink || "/"} text={ctaLabel} />
+        </div>
       )
     }
   </section>
@@ -26,10 +40,28 @@ try {
 
 <style>
   .not-found {
-    min-height: 60vh;
+    min-height: 70vh;
     display: flex;
     flex-direction: column;
-    gap: 40rem;
+    gap: 110rem;
     justify-content: center;
+  }
+  .not-found__body {
+    max-width: 1100rem;
+  }
+  .not-found__body p {
+    font-size: 40rem;
+    line-height: 1.5;
+  }
+  .not-found__body p + p {
+    margin-top: 24rem;
+  }
+  @media (max-width: 711px) {
+    .not-found {
+      gap: 90rem;
+    }
+    .not-found__body p {
+      font-size: 48rem;
+    }
   }
 </style>

@@ -35,8 +35,6 @@ export default function ProjectNext({ projects = [], project }) {
           );
         })}
       </section>
-
-      <SectionTitle>{t("project.contact")}</SectionTitle>
     </>
   );
 }

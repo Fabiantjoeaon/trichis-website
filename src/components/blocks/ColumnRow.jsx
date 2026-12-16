@@ -50,7 +50,36 @@ export default function ColumnRow({
 }) {
   const isMobileLayout = useGlobalStore((s) => s.isMobileLayout);
   const theme = useGlobalStore((s) => s.theme);
-  const columns = data?.columns || [];
+  const allColumns = data?.columns || [];
+
+  // Lines at the end of the row that hold only empty columns add nothing but
+  // vertical space (every column gets the row's top and bottom margin), so
+  // they are left out. Lines are worked out the way flex-wrap breaks them.
+  const columns = useMemo(() => {
+    const widthOf = (c) =>
+      boundedNumber(isMobileLayout ? (c.mobileWidth ?? 100) : c.width, 100, 0, 100);
+    const lines = [];
+    let line = [];
+    let sum = 0;
+    allColumns.forEach((c) => {
+      const w = widthOf(c);
+      if (line.length && sum + w > 100.5) {
+        lines.push(line);
+        line = [];
+        sum = 0;
+      }
+      line.push(c);
+      sum += w;
+    });
+    if (line.length) lines.push(line);
+    while (
+      lines.length > 1 &&
+      lines[lines.length - 1].every((c) => c.__typename === columnRowTypeNames.empty)
+    ) {
+      lines.pop();
+    }
+    return lines.flat();
+  }, [allColumns, isMobileLayout]);
 
   const hasMultipleColumns = useMemo(() => {
     if (isMobileLayout) return columns.some((c) => (c.mobileWidth ?? 100) < 100);

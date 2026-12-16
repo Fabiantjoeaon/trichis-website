@@ -26,11 +26,14 @@ add_action('acf/init', function () {
                         'rows'  => 2,
                     ],
                     [
-                        'key'   => 'field_service_header_paragraph',
-                        'label' => 'Paragraph',
-                        'name'  => 'paragraph',
-                        'type'  => 'textarea',
-                        'rows'  => 4,
+                        'key'          => 'field_service_header_paragraph',
+                        'label'        => 'Paragraph',
+                        'name'         => 'paragraph',
+                        'type'         => 'wysiwyg',
+                        'tabs'         => 'all',
+                        'toolbar'      => 'basic',
+                        'media_upload' => 0,
+                        'instructions' => 'Shown below the header text, above the CTA. Bold text and line breaks (Shift+Enter) are supported.',
                     ],
                     [
                         'key'     => 'field_service_header_cta_text',
@@ -57,3 +60,27 @@ add_action('acf/init', function () {
         'graphql_field_name' => 'serviceDetails',
     ]);
 });
+
+
+// One-time conversion: the header paragraph used to be a plain textarea with
+// **bold** lines. It is a WYSIWYG field now, so turn existing values into the
+// same HTML the frontend rendered from them (bold-only lines stay headings).
+add_action('acf/init', function () {
+    if (get_option('trichis_service_paragraph_html_v1')) return;
+    $ids = get_posts(['post_type' => 'service', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids']);
+    foreach ($ids as $id) {
+        $text = (string) get_post_meta($id, 'header_paragraph', true);
+        if (trim($text) === '' || strpos($text, '<') !== false) continue;
+        $html = '';
+        foreach (preg_split('/\r?\n/', $text) as $line) {
+            $line = trim($line);
+            if (strlen($line) < 2) continue;
+            $line = esc_html($line);
+            $html .= str_contains($line, '**')
+                ? '<p><strong>' . str_replace('**', '', $line) . '</strong></p>'
+                : '<p>' . $line . '</p>';
+        }
+        update_post_meta($id, 'header_paragraph', $html);
+    }
+    update_option('trichis_service_paragraph_html_v1', 1, false);
+}, 30);

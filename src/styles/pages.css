@@ -1382,3 +1382,10 @@
     font-size: 48rem;
   }
 }
+
+/* Service header paragraph: bold from the WYSIWYG editor must read as bold
+   (the global `strong` rule keeps the light weight). */
+.service-page-hero__paragraph strong,
+.service-page-hero__paragraph b {
+  font-weight: 600;
+}

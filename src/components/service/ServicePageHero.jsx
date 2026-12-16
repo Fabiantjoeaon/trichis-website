@@ -57,7 +57,9 @@ export default function ServicePageHero({
 
       <div className="service-page-hero__content">
         <div className="service-page-hero__paragraph">
-          <CmsHtml text={paragraph} animateOnScroll={false} />
+          {/* Animates itself when in view; with animateOnScroll={false} it
+              waited for an animateIn nobody called and stayed invisible. */}
+          <CmsHtml text={paragraph} />
         </div>
         {cta?.text && (
           <BorderedIcon

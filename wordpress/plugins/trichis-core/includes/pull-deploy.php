@@ -94,6 +94,20 @@ function trichis_pull_list($dir, $prefix = '') {
     return $out;
 }
 
+/**
+ * Create a folder (and missing parents) readable by the web server.
+ * wp_mkdir_p copies the docroot's 0750 mode, and the web server is not in the
+ * folder's group, so new page folders answered 403 Forbidden.
+ */
+function trichis_pull_mkdir($dir, $docroot) {
+    $missing = [];
+    for ($d = $dir; $d !== $docroot && strpos($d, $docroot . '/') === 0 && !is_dir($d); $d = dirname($d)) {
+        $missing[] = $d;
+    }
+    wp_mkdir_p($dir);
+    foreach ($missing as $d) @chmod($d, 0755);
+}
+
 function trichis_pull_is_protected($rel) {
     $top = explode('/', $rel, 2)[0];
     return in_array($top, trichis_pull_protected(), true) || strpos($rel, '..') !== false;
@@ -174,7 +188,7 @@ function trichis_pull_deploy($force = false) {
         // 1. Copy the new build over the web root.
         foreach ($files as $rel) {
             $to = $docroot . '/' . $rel;
-            wp_mkdir_p(dirname($to));
+            trichis_pull_mkdir(dirname($to), $docroot);
             if (!@copy($src . '/' . $rel, $to)) {
                 trichis_pull_set_status(false, 'Could not write ' . $rel, $sha);
                 return [false, 'copy failed: ' . $rel];

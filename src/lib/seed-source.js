@@ -69,6 +69,17 @@ export async function getPageByKey(key) {
   return pages.find((p) => p.pageKey === key) ?? null;
 }
 
+const SEED_ROUTE_SLUGS = { about: "about-us", whatWeDo: "what-we-do", projects: "projects" };
+
+/** Every page except the homepage (see wordpress.js). */
+export async function getAllRoutablePages() {
+  const routes = (readJson("route-pages.json") ?? [])
+    .filter((p) => p.pageKey !== "home")
+    .map((p) => ({ ...p, slug: p.slug || SEED_ROUTE_SLUGS[p.pageKey] }))
+    .filter((p) => p.slug);
+  return [...routes, ...(await getCustomPages())];
+}
+
 export async function getCustomPages() {
   const pages = readJson("pages.json") ?? [];
   return pages.map((p) => ({ ...p, pageKey: "custom" }));

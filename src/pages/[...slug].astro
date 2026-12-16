@@ -1,19 +1,40 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import CmsPage from "@/components/CmsPage.jsx";
 import CustomPage from "@/components/CustomPage.jsx";
-import { getCustomPage, getCustomPages } from "@/lib/content";
+import ProjectsBasicView from "@/components/projects/ProjectsBasicView.jsx";
+import { getAllRoutablePages, getProjects } from "@/lib/content";
 
+// Every WordPress page is built at its own slug, so changing a slug in
+// WordPress (e.g. about-us → over-ons) moves the page. The "Page" field
+// (page_key) only decides which layout it gets. The homepage is index.astro.
+// Old addresses are redirected by scripts/generate-page-redirects.mjs.
 export async function getStaticPaths() {
-  const pages = await getCustomPages();
+  const pages = await getAllRoutablePages();
+  const needsProjects = pages.some((p) => p.pageKey === "projects");
+  const projects = needsProjects ? await getProjects() : [];
   return pages.map((page) => ({
     params: { slug: page.slug },
-    props: { page },
+    props: { page, projects: page.pageKey === "projects" ? projects : [] },
   }));
 }
 
-const { page } = Astro.props;
+const { page, projects } = Astro.props;
 ---
 
 <BaseLayout title={page.title} seo={page.seo}>
-  <CustomPage client:load page={page} />
+  {
+    page.pageKey === "custom" ? (
+      <CustomPage client:load page={page} />
+    ) : page.pageKey === "projects" ? (
+      <>
+        {page.content?.length ? (
+          <CmsPage client:load content={page.content} projects={projects} />
+        ) : null}
+        <ProjectsBasicView client:load projects={projects} />
+      </>
+    ) : (
+      <CmsPage client:load content={page.content ?? []} />
+    )
+  }
 </BaseLayout>

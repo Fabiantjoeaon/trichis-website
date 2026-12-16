@@ -464,6 +464,12 @@ export async function getPageByKey(key) {
   return pages.find((p) => p.pageKey === key) ?? null;
 }
 
+/** Every page except the homepage, which is the index route. */
+export async function getAllRoutablePages() {
+  const pages = await getAllPages();
+  return pages.filter((p) => p.pageKey !== "home" && p.slug);
+}
+
 export async function getCustomPages() {
   const pages = await getAllPages();
   return pages.filter((p) => p.pageKey === "custom");

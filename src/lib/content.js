@@ -20,6 +20,7 @@ export const {
   getServices,
   getService,
   getPageByKey,
+  getAllRoutablePages,
   getCustomPages,
   getCustomPage,
   getSiteSettings,

@@ -74,7 +74,12 @@ export function useTracker(track, { autoUpdate = true, rootMargin = "0px" } = {}
     const r = el.getBoundingClientRect();
     // Skip collapsed frames so ScrollScene doesn't unmount (textures / tweens)
     if (!r.width || !r.height) return;
-    const { scrollY, scrollX } = getScroll();
+    // getBoundingClientRect is relative to the scroll the browser actually
+    // applied, so pair it with that one. Lenis' animated value can differ
+    // (mid-inertia, while stopped, sub-pixel rounding on phones), and a rect
+    // measured against it stays offset until the next measure.
+    const scrollY = window.scrollY;
+    const scrollX = window.scrollX;
     rect.top = r.top + scrollY;
     rect.bottom = r.bottom + scrollY;
     rect.left = r.left + scrollX;

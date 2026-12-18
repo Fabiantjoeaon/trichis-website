@@ -126,10 +126,10 @@ const BorderedIcon = forwardRef(
     );
 
     if (dontTriggerPageTransition && isLink)
-      return <a href={href ?? "#"}>{iconComponent}</a>;
+      return <a className="bordered-icon-link" href={href ?? "#"}>{iconComponent}</a>;
 
     return isLink ? (
-      <TransitionLink href={href ?? "#"}>{iconComponent}</TransitionLink>
+      <TransitionLink className="bordered-icon-link" href={href ?? "#"}>{iconComponent}</TransitionLink>
     ) : (
       iconComponent
     );

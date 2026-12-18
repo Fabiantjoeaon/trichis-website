@@ -750,6 +750,11 @@
   color: inherit;
 }
 
+/* Buttons (BorderedIcon) inside rich text are links too, but never underlined. */
+a.bordered-icon-link {
+  text-decoration: none;
+}
+
 .cms-paragraph__inner em,
 .column-text__inner em,
 .project-header__copy em,
@@ -883,6 +888,12 @@
 
 .scrolling-title-block {
   padding-bottom: 50rem;
+}
+
+/* A scrolling title straight under a section header needs the same breathing
+   room the header leaves above a row of columns. */
+.section-title + .scrolling-title-block {
+  margin-top: 100rem;
 }
 
 /* Project pages stack: title, then copy indented 55%. Only non-project
@@ -1244,6 +1255,41 @@
   gap: 50rem;
   max-width: 1200rem;
   align-items: flex-start;
+}
+
+/* Phones: header and paragraph stack in the flow instead of being placed on
+   top of each other, so long copy gets the full width and the hero grows
+   with it instead of clipping. The big title stays behind, centered. */
+@media (max-width: 711px) {
+  .service-page-hero {
+    height: auto;
+    min-height: calc(var(--vh, 1vh) * 100 - var(--navigationHeight, 0px));
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 160rem;
+    padding-top: 120rem;
+  }
+
+  .service-page-hero__header-wrap {
+    position: relative;
+    top: auto;
+    left: auto;
+    transform: none;
+    width: 100%;
+  }
+
+  .service-page-hero__content {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    width: 100%;
+    max-width: none;
+  }
+
+  .service-page-hero__paragraph {
+    max-width: none;
+  }
 }
 
 @media (max-width: 711px) {

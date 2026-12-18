@@ -81,6 +81,11 @@ export default function ColumnRow({
     return lines.flat();
   }, [allColumns, isMobileLayout]);
 
+  // A row of only empty columns is a spacer the editor placed for desktop.
+  const isEmptyRow =
+    columns.length > 0 &&
+    columns.every((c) => c.__typename === columnRowTypeNames.empty);
+
   const hasMultipleColumns = useMemo(() => {
     if (isMobileLayout) return columns.some((c) => (c.mobileWidth ?? 100) < 100);
     return columns.some((c) => c.width < 100);
@@ -89,7 +94,7 @@ export default function ColumnRow({
   return (
     <div
       id={data?.anchorId || undefined}
-      className={`column-row-wrap inner-width${hasMultipleColumns ? " multi" : ""}${isColumnRowAndNeedsMoreSpacingBottom ? " more-bottom" : ""}`}
+      className={`column-row-wrap inner-width${hasMultipleColumns ? " multi" : ""}${isColumnRowAndNeedsMoreSpacingBottom ? " more-bottom" : ""}${isJustTextColumn ? " is-text-row" : ""}${isEmptyRow ? " is-empty-row" : ""}`}
     >
       <ColumnGlyphs glyphs={data?.glyphs} />
       {columns.map((column, index) => {

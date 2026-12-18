@@ -896,6 +896,28 @@ a.bordered-icon-link {
   margin-top: 100rem;
 }
 
+/* Phones: columns stack, so a text-only row's per-column 250rem top and
+   bottom margin (meant for side-by-side columns on desktop) doubles up
+   between every paragraph. Rows that also hold an image never had it, which
+   made service pages inconsistent. Stacked text rows use the normal column
+   spacing; empty columns are already hidden on phones, so a row of only
+   empty columns (a desktop spacer) is hidden too. Project pages already
+   reset these margins in project.css. */
+@media (max-width: 711px) {
+  .column-row-wrap.is-text-row > .column-row {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+  }
+
+  .column-row-wrap.is-empty-row {
+    display: none;
+  }
+
+  .section-title + .column-row-wrap.is-empty-row + .scrolling-title-block {
+    margin-top: 100rem;
+  }
+}
+
 /* Project pages stack: title, then copy indented 55%. Only non-project
    pages put the two side by side (nine-ca ProjectHeader). */
 .project-header.is-project .project-header__copy {
@@ -1261,14 +1283,23 @@ a.bordered-icon-link {
    top of each other, so long copy gets the full width and the hero grows
    with it instead of clipping. The big title stays behind, centered. */
 @media (max-width: 711px) {
+  /* Sized to the small viewport (browser bars shown) so the paragraph and
+     button at the bottom are always above the fold. The big background
+     title is decorative and may disappear behind the copy. */
   .service-page-hero {
     height: auto;
     min-height: calc(var(--vh, 1vh) * 100 - var(--navigationHeight, 0px));
+    min-height: calc(100svh - var(--navigationHeight, 0px));
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 160rem;
+    gap: 100rem;
     padding-top: 120rem;
+    padding-bottom: 90rem;
+  }
+
+  .service-page-hero__titles {
+    z-index: 0;
   }
 
   .service-page-hero__header-wrap {

@@ -27,6 +27,7 @@ const contentTypes = [
   "PageBuilderPageBlocksHowWeDoItLayout",
   "PageBuilderPageBlocksTeamLayout",
   MOBILE_MEDIA_PROBE[0],
+  "MediaItem",
   "Footer",
   "ProjectDetailsPageBlocksSectionLineLayout",
   "ProjectDetailsPageBlocksCtaSectionLayout",
@@ -48,6 +49,17 @@ function getContentFields() {
     throw error;
   });
   return contentFieldsPromise;
+}
+
+// Every query goes through here. When the plugin exposes it, each media item
+// also asks for its Vimeo/YouTube link (MediaItem.externalVideoUrl); before
+// that the field is left out so the build never queries a missing field.
+async function wpFetch(query, variables) {
+  const hasField = await getContentFields();
+  const withLink = hasField("MediaItem", "externalVideoUrl")
+    ? query.replace(/\bmimeType\b/g, "mimeType\n    externalVideoUrl")
+    : query;
+  return gqlFetch(withLink, variables);
 }
 
 // wpgraphql-acf types every `select` as a list, even when the field is
@@ -91,6 +103,7 @@ function mapMedia(media) {
     height,
     isVideo,
     srcSet: isVideo || /\.gif(\?|$)/i.test(url) ? null : mapSrcSet(url, width, height, node.mediaDetails?.sizes),
+    externalVideo: isVideo ? node.externalVideoUrl || null : null,
   };
 }
 
@@ -428,7 +441,7 @@ function mapPage(node) {
 // ── public API ─────────────────────────────────────────────────────────
 
 export async function getProjects() {
-  const data = await gqlFetch(allProjectsQuery(await getContentFields()));
+  const data = await wpFetch(allProjectsQuery(await getContentFields()));
   return (data.projects?.nodes ?? []).map(mapProject);
 }
 
@@ -440,22 +453,22 @@ export async function getFeaturedProjects() {
 }
 
 export async function getProject(slug) {
-  const data = await gqlFetch(projectQuery(await getContentFields()), { slug });
+  const data = await wpFetch(projectQuery(await getContentFields()), { slug });
   return mapProject(data.project);
 }
 
 export async function getServices() {
-  const data = await gqlFetch(ALL_SERVICES_QUERY);
+  const data = await wpFetch(ALL_SERVICES_QUERY);
   return data.services?.nodes ?? [];
 }
 
 export async function getService(slug) {
-  const data = await gqlFetch(serviceQuery(await getContentFields()), { slug });
+  const data = await wpFetch(serviceQuery(await getContentFields()), { slug });
   return mapService(data.service);
 }
 
 async function getAllPages() {
-  const data = await gqlFetch(allPagesQuery(await getContentFields()));
+  const data = await wpFetch(allPagesQuery(await getContentFields()));
   return (data.pages?.nodes ?? []).map(mapPage);
 }
 
@@ -481,7 +494,7 @@ export async function getCustomPage(slug) {
 }
 
 export async function getSiteSettings() {
-  const data = await gqlFetch(siteSettingsQuery(await getContentFields()));
+  const data = await wpFetch(siteSettingsQuery(await getContentFields()));
   const s = data.siteSettings ?? {};
   return {
     general: {

@@ -27,7 +27,15 @@ const CloseIcon = (
   </svg>
 );
 
+// Line-drawn play triangle in the same stroke weight as the arrow.
+const PlayIcon = (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+    <path d="M300 170v660l560-330-560-330Zm29.6 52 471.4 278-471.4 278V222Z" />
+  </svg>
+);
+
 const iconMap = {
+  play: PlayIcon,
   arrow: ArrowIcon,
   close: CloseIcon,
   chevronLeft: ChevronIcon,

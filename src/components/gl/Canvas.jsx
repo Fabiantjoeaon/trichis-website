@@ -7,6 +7,8 @@ import { useGlobalStore } from "@/stores/global";
 import ScrollCamera from "./ScrollCamera";
 import { CanvasChildren } from "./UseCanvas";
 import GLBackground from "./GLBackground";
+import { markGlReady } from "@/lib/load-readiness";
+import { markGlActivity } from "@/lib/gl/render-demand";
 
 // Register three/webgpu constructors as R3F JSX elements (meshBasicNodeMaterial, …)
 extend(THREE);
@@ -64,16 +66,15 @@ function SyncWithLenisTicker() {
  * Hosts GLBackground wipe + UseCanvas children (NineGLImage, etc.).
  */
 export default function GLCanvas({ style, ...props }) {
-  // Phones have small viewports but 3x screens; 1.5x left GL images visibly
-  // softer than the surrounding text. Keep in sync with GL_DPR_* in
-  // NineGLImageElement.jsx.
-  const isMobileLayout = useGlobalStore((s) => s.isMobileLayout);
+  // Capped at 1.5 on phones too: a full-screen canvas at 2x was a lot of GPU
+  // work per frame. Sharpness comes from the texture, which is still picked
+  // for a 2x screen (GL_DPR_MOBILE in NineGLImageElement.jsx).
   return (
     <div className="gl-canvas-root" style={style}>
       <R3FCanvas
         className="gl-canvas"
         flat
-        dpr={isMobileLayout ? [1, 2] : [1, 1.5]}
+        dpr={[1, 1.5]}
         frameloop="never"
         gl={createWebGpuRenderer}
         camera={{ manual: true }}
@@ -86,6 +87,10 @@ export default function GLCanvas({ style, ...props }) {
         }}
         eventSource={typeof document !== "undefined" ? document.documentElement : undefined}
         eventPrefix="client"
+        onCreated={() => {
+          markGlActivity();
+          requestAnimationFrame(() => requestAnimationFrame(markGlReady));
+        }}
         {...props}
       >
         <ScrollCamera makeDefault />

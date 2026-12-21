@@ -35,6 +35,7 @@ import {
   mapRange,
 } from "@/lib/gl/shaderChunks";
 import { useUrlTexture } from "@/lib/gl/useUrlTexture";
+import { markGlActivity } from "@/lib/gl/render-demand";
 import { useVideoAsTexture, getTextureVideo } from "@/lib/gl/useVideoAsTexture";
 import { playVideo, pauseVideo } from "@/lib/playVideo";
 import useAnimation from "@/hooks/useAnimation";
@@ -168,6 +169,7 @@ const NineGLImageImpl = forwardRef(function NineGLImageImpl(
     isVideo: _isVideo,
     track,
     onShown,
+    videoActive: _videoActive,
     ...props
   },
   ref,
@@ -211,6 +213,7 @@ const NineGLImageImpl = forwardRef(function NineGLImageImpl(
     built.uniforms.uElementSize.value.set(sx, sy);
     built.uniforms.uImageDimensions.value.set(scaleWidth, scaleHeight);
     built.setMap(tMap);
+    markGlActivity();
     onReady?.();
   }, [tMap, scale, built, onReady, imageWidth, imageHeight]);
 
@@ -429,11 +432,14 @@ function usePosterTexture(posterSrc, skip) {
   return texture;
 }
 
-function WithVideoTexture({ imgRef, src, posterSrc, children }) {
-  const texture = useVideoAsTexture(imgRef, src);
-  const poster = usePosterTexture(posterSrc, !!texture);
-  const current = texture || poster;
-  return current ? children(current) : null;
+// No poster texture for videos: the plane waits until the video is really
+// playing, while the DOM placeholder shows the poster and "Video laden".
+// Then the plane animates in with moving pixels instead of a black or frozen
+// frame. Loading only starts once the video is in view or about to animate
+// in (`active`), so videos further down never compete with the first view.
+function WithVideoTexture({ imgRef, src, active, children }) {
+  const texture = useVideoAsTexture(imgRef, src, active);
+  return texture ? children(texture) : null;
 }
 
 function WithImageRefTexture({ textureSrc, posterSrc, children }) {
@@ -444,7 +450,7 @@ function WithImageRefTexture({ textureSrc, posterSrc, children }) {
 }
 
 const NineGLImage = forwardRef(function NineGLImage(props, ref) {
-  const { tMap, isVideo, src, imgRef, posterSrc, textureSrc } = props;
+  const { tMap, isVideo, src, imgRef, posterSrc, textureSrc, videoActive = true } = props;
   const gl = useThree((s) => s.gl);
 
   useEffect(() => {
@@ -456,7 +462,7 @@ const NineGLImage = forwardRef(function NineGLImage(props, ref) {
   if (isVideo) {
     const VideoSource = src?.endsWith(".m3u8") ? WithStreamingTexture : WithVideoTexture;
     return (
-      <VideoSource imgRef={imgRef} src={src} posterSrc={posterSrc}>
+      <VideoSource imgRef={imgRef} src={src} posterSrc={posterSrc} active={videoActive}>
         {(texture) => <NineGLImageImpl ref={ref} {...props} tMap={texture} />}
       </VideoSource>
     );

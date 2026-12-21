@@ -142,6 +142,7 @@ export default function ColumnRow({
                 width={image.width}
                 height={image.height}
                 isVideo={isVideo}
+                externalVideo={isVideo ? image.externalVideo : null}
                 offset={0.1}
               />
             )}

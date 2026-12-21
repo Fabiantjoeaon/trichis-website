@@ -97,8 +97,10 @@ export default function Loader() {
     }
 
     const controller = new AbortController();
+    // Only a safety net for a request that never finishes; the loader
+    // normally leaves as soon as the page is ready.
     waitForPageReady({
-      timeout: 4000,
+      timeout: 15000,
       signal: controller.signal,
       onProgress: (value) => writeDisplayProgress(value * 100),
     }).then(async () => {

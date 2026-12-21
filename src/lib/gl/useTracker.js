@@ -58,15 +58,16 @@ export function useTracker(track, { autoUpdate = true, rootMargin = "0px" } = {}
     viewport: -1,
   }).current;
 
-  const getScroll = useCallback(() => {
-    // Lenis keeps the authoritative animated scroll; window.scrollY can lag
-    // a frame behind and leave tracked GL content visually stuck.
-    const y =
-      typeof lenis?.scroll === "number" ? lenis.scroll : window.scrollY;
-    const x =
-      typeof lenis?.scroll === "number" ? 0 : window.scrollX;
-    return { scrollY: y, scrollX: x };
-  }, [lenis]);
+  const getScroll = useCallback(
+    // Always the scroll the browser actually applied, which is what the DOM
+    // is painted at. Lenis' own value is not: on iOS the page also scrolls
+    // natively during a swipe, Lenis keeps lerping behind it, and planes that
+    // followed lenis.scroll drifted up to ~20px from their DOM element. On
+    // desktop Lenis writes its value to the window (scrollTo) in the same
+    // tick, before the GL frame is drawn (SiteChrome raf), so both agree.
+    () => ({ scrollY: window.scrollY, scrollX: window.scrollX }),
+    [],
+  );
 
   const measure = useCallback(() => {
     const el = track?.current;

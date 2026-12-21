@@ -8,6 +8,7 @@ import { getProcessedSrc } from "@/lib/processedSrc";
 import { useGlobalStore } from "@/stores/global";
 import { VIDEO_PLAYER_PLAY, VIDEO_PLAYER_STOP } from "@/lib/constants";
 import { t } from "@/lib/i18n";
+import { embedUrl } from "@/lib/external-video";
 
 const DURATION = 0.4;
 
@@ -15,6 +16,8 @@ export { VIDEO_PLAYER_PLAY, VIDEO_PLAYER_STOP };
 
 export default function VideoPlayer() {
   const [src, setSrc] = useState(null);
+  // Vimeo / YouTube player URL when a full video from one of those plays.
+  const [embed, setEmbed] = useState(null);
   const [active, setActive] = useState(false);
   const wrapper = useRef(null);
   const videoRef = useRef(null);
@@ -33,8 +36,15 @@ export default function VideoPlayer() {
     if (wrapper.current) wrapper.current.style.visibility = "visible";
     setActive(true);
     useGlobalStore.getState().lenis?.stop?.();
-    const next = getProcessedSrc(rawSrc);
-    setSrc(next?.startsWith("http") || next?.startsWith("/") ? next : `/${next}`);
+    const external = embedUrl(rawSrc);
+    if (external) {
+      setSrc(null);
+      setEmbed(external);
+    } else {
+      setEmbed(null);
+      const next = getProcessedSrc(rawSrc);
+      setSrc(next?.startsWith("http") || next?.startsWith("/") ? next : `/${next}`);
+    }
     emitter.emit(events.CURSOR_SHOW, { text: t("video.closeHint") });
   }, []);
 
@@ -45,6 +55,7 @@ export default function VideoPlayer() {
     useGlobalStore.getState().lenis?.start?.();
     destroyHls();
     setSrc(null);
+    setEmbed(null);
     await wait(DURATION * 1000);
     if (wrapper.current) wrapper.current.style.visibility = "hidden";
   }, []);
@@ -87,13 +98,13 @@ export default function VideoPlayer() {
   }, [src]);
 
   useEffect(() => {
-    if (!src) return;
+    if (!src && !embed) return;
     const onKey = (e) => {
       if (e.key === "Escape") stopVideo();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [src, stopVideo]);
+  }, [src, embed, stopVideo]);
 
   return (
     <div
@@ -109,6 +120,17 @@ export default function VideoPlayer() {
           onClick={stopVideo}
         />
       </div>
+      {embed && (
+        <div className="video-player-overlay__embed" onClick={(e) => e.stopPropagation()}>
+          <iframe
+            src={embed}
+            title={t("video.play", "Speel video")}
+            allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+          />
+        </div>
+      )}
       {src && (
         <video
           ref={videoRef}

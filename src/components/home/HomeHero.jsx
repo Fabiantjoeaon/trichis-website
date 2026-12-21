@@ -6,6 +6,7 @@ import { EASE_CUSTOM_4 } from "@/lib/easing";
 import usePageEnter from "@/hooks/usePageEnter";
 import { playVideo } from "@/lib/playVideo";
 import { srcSetAttr } from "@/lib/normalize";
+import { t } from "@/lib/i18n";
 
 export default function HomeHero({ data, className = "" }) {
   const track = useRef(null);
@@ -31,6 +32,7 @@ export default function HomeHero({ data, className = "" }) {
       const ready = element.tagName === "VIDEO" ? element.readyState >= 2 : element.complete;
       if (!ready && !element.error) return;
       started = true;
+      track.current?.classList.add("is-media-ready");
       if (element.tagName === "VIDEO") playVideo(element);
       tween = gsap.to(element, { opacity: 1, scale: 1, duration: motion.matches ? 0 : 1.2,
         ease: EASE_CUSTOM_4, clearProps: "opacity,transform" });
@@ -99,6 +101,15 @@ export default function HomeHero({ data, className = "" }) {
             fetchPriority="high" width={media.width || undefined} height={media.height || undefined} />
         )}
       </div>
+      {media?.isVideo && (
+        // Until the video can play: the page is already revealed, the hero
+        // shows this and then scales the video in. (After the visual: the
+        // scroll effect transforms the section's first child.)
+        <span className="media-loading home-hero__loading">
+          <span className="media-loading__label">{t("video.loading", "Video laden")}</span>
+          <span className="media-loading__dots" aria-hidden="true"><i /><i /><i /></span>
+        </span>
+      )}
     </section>
   );
 }

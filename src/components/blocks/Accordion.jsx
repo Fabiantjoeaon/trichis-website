@@ -114,6 +114,7 @@ export default function Accordion({ data }) {
               width={media.width}
               height={media.height}
               isVideo={!!media.isVideo}
+              externalVideo={media.isVideo ? media.externalVideo : null}
               mobile={media.mobile}
               offset={0.1}
             />

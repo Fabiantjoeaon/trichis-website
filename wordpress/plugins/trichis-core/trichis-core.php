@@ -22,6 +22,8 @@ require_once TRICHIS_CORE_DIR . '/includes/admin-menu.php';
 require_once TRICHIS_CORE_DIR . '/includes/rest-forms.php';
 require_once TRICHIS_CORE_DIR . '/includes/forms-recipient.php';
 require_once TRICHIS_CORE_DIR . '/includes/headless.php';
+require_once TRICHIS_CORE_DIR . '/includes/media-replace.php';
+require_once TRICHIS_CORE_DIR . '/includes/external-video.php';
 require_once TRICHIS_CORE_DIR . '/includes/content-cleanup.php';
 require_once TRICHIS_CORE_DIR . '/includes/deploy.php';
 require_once TRICHIS_CORE_DIR . '/includes/pull-deploy.php';

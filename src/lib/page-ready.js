@@ -1,3 +1,5 @@
+import { isGlReady, pendingMediaCount, waitForReadiness } from "./load-readiness";
+
 // Wait for the page that will actually be revealed, not every asset below it.
 function waitUntil(target, events, ready, signal) {
   if (signal.aborted || ready()) return Promise.resolve();
@@ -19,30 +21,47 @@ export async function waitForPageReady({ timeout = 4000, onProgress = () => {}, 
   const timer = setTimeout(abort, timeout);
   if (signal?.aborted) abort();
   signal?.addEventListener("abort", abort, { once: true });
-  const progress = { fonts: 0, islands: 0, media: 0 };
+  const progress = { fonts: 0, islands: 0, media: 0, document: 0, gl: 0 };
   const update = (part, value) => {
     progress[part] = value;
-    if (!controller.signal.aborted) onProgress(progress.fonts * .2 + progress.islands * .2 + progress.media * .6);
+    if (!controller.signal.aborted) {
+      onProgress(progress.fonts * .1 + progress.islands * .15 + progress.media * .25 + progress.document * .2 + progress.gl * .3);
+    }
   };
   try {
     const fonts = waitUntil(document.fonts, ["loadingdone", "loadingerror"],
       () => document.fonts.status === "loaded", controller.signal).then(() => update("fonts", 1));
-    const islands = Array.from(document.querySelectorAll('main astro-island[client="load"][ssr]'));
+    // Every script, stylesheet and in-page image (the browser's own loading
+    // bar), not only the main content.
+    const documentLoaded = waitUntil(window, ["load"], () => document.readyState === "complete",
+      controller.signal).then(() => update("document", 1));
+    const islands = Array.from(document.querySelectorAll('astro-island[client="load"][ssr]'));
     await Promise.all(islands.map((island) => waitUntil(island, ["astro:hydrate"],
       () => !island.hasAttribute("ssr"), controller.signal)));
     update("islands", 1);
 
     // Hydration selects mobile media before we collect the visible assets.
-    const media = Array.from(document.querySelectorAll("main img, main video")).filter((element) => {
+    // Images only: videos load in the background and show their own loader
+    // when they come into view (they used to hold the first reveal for seconds).
+    const media = Array.from(document.querySelectorAll("main img")).filter((element) => {
       const rect = element.getBoundingClientRect();
       return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight;
     });
     let loaded = 0;
     if (!media.length) update("media", 1);
-    await Promise.all([fonts, ...media.map((element) => waitUntil(element,
+    await Promise.all([fonts, documentLoaded, ...media.map((element) => waitUntil(element,
       ["load", "loadeddata", "error"],
       () => element.tagName === "IMG" ? element.complete : element.readyState >= 2 || !!element.error,
       controller.signal).then(() => update("media", ++loaded / media.length)))]);
+
+    // The GL renderer, then a texture on every GL image in view.
+    await waitForReadiness(isGlReady, controller.signal);
+    const glMedia = Math.max(pendingMediaCount(), 1);
+    await waitForReadiness(() => {
+      update("gl", 1 - pendingMediaCount() / glMedia);
+      return pendingMediaCount() === 0;
+    }, controller.signal);
+    update("gl", 1);
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", abort);

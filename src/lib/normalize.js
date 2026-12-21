@@ -64,7 +64,13 @@ export function assignAnchors(blocks) {
  */
 export function withMobile(media, mobile) {
   if (!media) return mobile ?? null;
-  return mobile ? { ...media, mobile } : media;
+  if (!mobile) return media;
+  // The phone version is usually a crop of the same clip: it plays the same
+  // full video unless it has a link of its own.
+  const linked = mobile.externalVideo || !media.externalVideo
+    ? mobile
+    : { ...mobile, externalVideo: media.externalVideo };
+  return { ...media, mobile: linked };
 }
 
 /** `srcset` attribute for media carrying WordPress' generated sizes. */

@@ -42,7 +42,8 @@ export default function HomeShowReel({ data }) {
             icon="chevronRight"
             onClick={() =>
               emitter.emit(VIDEO_PLAYER_PLAY, {
-                src: videoSrc.replace(/^\//, ""),
+                // The full version when the clip has one on Vimeo/YouTube.
+                src: active?.externalVideo || videoSrc.replace(/^\//, ""),
               })
             }
           />

@@ -11,6 +11,7 @@ import { wait } from "@/lib/math";
 import { TRANSITION_DURATION, waitForEvent } from "@/lib/transitions";
 import { waitForPageReady, waitForLayout } from "@/lib/page-ready";
 import { useCanvasStore } from "@/lib/gl/canvasStore";
+import { bindGlActivity, markGlActivity, shouldRenderGl } from "@/lib/gl/render-demand";
 import { useGlobalStore } from "@/stores/global";
 import useEvent from "@/hooks/useEvent";
 import NavigationBar from "./NavigationBar";
@@ -61,12 +62,21 @@ function useLenis() {
       // R3F's advance() takes SECONDS with frameloop="never" (it sets
       // clock.elapsedTime to it and derives delta from it). Milliseconds made
       // every delta ~1000x too large, so lerps snapped instead of easing.
-      useGlobalStore.getState().glAdvance?.(time);
+      // Only when something can have changed (lib/gl/render-demand).
+      if (shouldRenderGl()) useGlobalStore.getState().glAdvance?.(time);
     };
+    bindGlActivity();
+    // Any change to the GL entries, page reflow or theme needs a redraw.
+    const unsubCanvas = useCanvasStore.subscribe(markGlActivity);
+    const unsubTheme = useGlobalStore.subscribe((state, prev) => {
+      if (state.theme !== prev.theme || state.glAdvance !== prev.glAdvance) markGlActivity();
+    });
     gsap.ticker.add(raf);
     gsap.ticker.lagSmoothing(0);
 
     return () => {
+      unsubCanvas();
+      unsubTheme();
       gsap.ticker.remove(raf);
       lenis.destroy();
       useGlobalStore.setState({ lenis: null });
@@ -183,7 +193,7 @@ function useAstroNavigation() {
 
       // Keep the cover until the new page's visible content is ready, then
       // measure on settled frames instead of holding for a fixed delay.
-      await waitForPageReady({ timeout: 2000, signal: readiness.signal });
+      await waitForPageReady({ timeout: 6000, signal: readiness.signal });
       await waitForLayout();
       if (currentId !== navigationId) return;
 

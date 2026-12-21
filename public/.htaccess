@@ -54,6 +54,12 @@ ErrorDocument 410 /404.html
   <If "%{REQUEST_URI} =~ m#^/posters/#">
     Header set Cache-Control "public, max-age=604800"
   </If>
+  # Uploaded video was sent without any cache header, so every visit
+  # downloaded it again. A week, like the other uploads (a replaced file under
+  # the same name shows up within that week).
+  <If "%{REQUEST_URI} =~ m#^/(wp-uploads|wp/wp-content/uploads)/.*\.(mp4|webm|mov|m4v|MP4|MOV|M4V)$#">
+    Header set Cache-Control "public, max-age=604800"
+  </If>
   <If "%{REQUEST_URI} =~ m#^/fonts/#">
     Header set Cache-Control "public, max-age=2592000"
   </If>

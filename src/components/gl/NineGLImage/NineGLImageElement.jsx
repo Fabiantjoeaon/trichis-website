@@ -15,6 +15,11 @@ import { getProcessedSrc } from "@/lib/processedSrc";
 import { srcSetAttr } from "@/lib/normalize";
 import { useCanvasStore } from "@/lib/gl/canvasStore";
 import UseCanvas from "../UseCanvas";
+import { trackVisibleMedia, markMediaReady } from "@/lib/load-readiness";
+import BorderedIcon from "@/components/ui/BorderedIcon";
+import emitter from "@/lib/emitter";
+import { VIDEO_PLAYER_PLAY } from "@/lib/constants";
+import { t } from "@/lib/i18n";
 
 const GLImageScene = lazy(() => import("./GLImageScene"));
 
@@ -50,6 +55,12 @@ function glPixelRatio() {
   if (typeof window === "undefined") return 1;
   const cap = window.innerWidth <= MOBILE_MAX_WIDTH ? GL_DPR_MOBILE : GL_DPR_DESKTOP;
   return Math.min(window.devicePixelRatio || 1, cap);
+}
+
+/** An empty image with the media's aspect ratio: gives the tracker its box
+ *  (in every browser, without a request) until the real file is chosen. */
+function aspectPlaceholder(w, h) {
+  return `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${Math.round(Number(w))}' height='${Math.round(Number(h))}'/%3E`;
 }
 
 /** Width (w descriptor) of the srcset candidate an <img> currently shows. */
@@ -125,7 +136,11 @@ function useTextureSrc(boxRef, imgRef, { candidates, fallback, enabled, mediaWid
  * texture or video exist: a tinted block with the poster (video) or a small
  * preview (image) on top. Fades out when the GL plane starts its entrance.
  */
-function MediaPlaceholder({ posterSrc, hidden }) {
+// Stand-in for a GL image that should already be animating in but has no
+// texture yet (slow network). It stays invisible before the entrance and when
+// the texture is there in time, so nothing shows ahead of the reveal; the
+// short delay keeps it from flashing on a fast load.
+function MediaPlaceholder({ posterSrc, hidden, loadingLabel }) {
   return (
     <span
       className="gl-media-placeholder"
@@ -137,7 +152,7 @@ function MediaPlaceholder({ posterSrc, hidden }) {
         pointerEvents: "none",
         background: "var(--color-backgroundAccent)",
         opacity: hidden ? 0 : 1,
-        transition: "opacity 0.6s ease",
+        transition: hidden ? "opacity 0.3s ease" : "opacity 0.4s ease 0.35s",
       }}
     >
       {posterSrc && (
@@ -149,6 +164,35 @@ function MediaPlaceholder({ posterSrc, hidden }) {
           style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }}
         />
       )}
+      {loadingLabel && (
+        <span className="media-loading">
+          <span className="media-loading__label">{loadingLabel}</span>
+          <span className="media-loading__dots" aria-hidden="true"><i /><i /><i /></span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * "Speel video" on top of a looping clip whose full version is on Vimeo or
+ * YouTube (link set on the video in the media library). Shows on hover, and
+ * always on touch screens; opens the full video in the site's video player.
+ */
+function ExternalVideoButton({ url }) {
+  const open = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    emitter.emit(VIDEO_PLAYER_PLAY, { src: url });
+  };
+  return (
+    <span className="gl-external-video" onClick={open} role="presentation">
+      <BorderedIcon
+        icon="play"
+        text={t("video.play", "Speel video")}
+        onClick={open}
+        dontTriggerPageTransition
+      />
     </span>
   );
 }
@@ -357,6 +401,7 @@ const GLImageElement = forwardRef(function GLImageElement(
     url: _url,
     candidates,
     posterSrc,
+    externalVideo = null,
     ...props
   },
   ref,
@@ -388,8 +433,13 @@ const GLImageElement = forwardRef(function GLImageElement(
   // can remount after the one-shot scroll observer has already disconnected.
   const entrance = useRef(null);
 
+  // True once the page asked this image to animate in (scroll trigger,
+  // page entrance); the placeholder may only show from then on.
+  const [entranceWanted, setEntranceWanted] = useState(false);
+
   const call = useCallback((name, args = []) => {
     const isEntrance = name === "animateIn" || name === "animateOut";
+    if (name === "animateIn") setEntranceWanted(true);
     if (isEntrance) entrance.current = [name, args];
     const target = internalRef.current;
     if (target?.[name]) return target[name](...args);
@@ -434,6 +484,7 @@ const GLImageElement = forwardRef(function GLImageElement(
     },
   });
 
+  const trackerOwnsNoFile = !isVideo && Number(mediaWidth) > 0 && Number(mediaHeight) > 0;
   const textureSrc = useTextureSrc(el, img, {
     candidates,
     fallback: src,
@@ -452,15 +503,44 @@ const GLImageElement = forwardRef(function GLImageElement(
     if (box && getComputedStyle(box).position === "static") box.style.position = "relative";
   }, []);
 
+  // An image that starts in the viewport holds the loader / page transition
+  // until its GL plane has a texture (see lib/load-readiness).
+  const readinessKey = useRef(null);
+  const [startsInView, setStartsInView] = useState(false);
+  useEffect(() => {
+    const box = el.current;
+    if (!box || !src) return;
+    const r = box.getBoundingClientRect();
+    if (!r.width || !r.height || r.bottom <= 0 || r.top >= window.innerHeight) return;
+    setStartsInView(true);
+    // Videos load in the background and show their own loader, so the
+    // page reveal never waits for one.
+    if (isVideo) return;
+    const key = {};
+    readinessKey.current = key;
+    trackVisibleMedia(key);
+    return () => markMediaReady(key);
+  }, [src]);
+  const releaseReadiness = useCallback(() => {
+    if (readinessKey.current) markMediaReady(readinessKey.current);
+  }, []);
+
   const onTextureReadyRef = useRef(onTextureReady);
   onTextureReadyRef.current = onTextureReady;
+  const onGlReady = useCallback(() => {
+    releaseReadiness();
+    onTextureReadyRef.current?.();
+  }, [releaseReadiness]);
 
   useEffect(() => {
     const media = img.current;
     if (!media) return;
     const remasure = () => useCanvasStore.getState().triggerReflow();
     // An undecodable source never yields a texture; release loaders waiting on it.
-    const failed = () => onTextureReadyRef.current?.();
+    const failed = () => {
+      releaseReadiness();
+      onTextureReadyRef.current?.();
+    };
     media.addEventListener("load", remasure);
     media.addEventListener("loadeddata", remasure);
     media.addEventListener("loadedmetadata", remasure);
@@ -488,12 +568,17 @@ const GLImageElement = forwardRef(function GLImageElement(
         onMouseEnter={() => internalRef.current?.domPointer?.(true)}
         onMouseLeave={() => internalRef.current?.domPointer?.(false)}
       >
-        <MediaPlaceholder posterSrc={posterSrc} hidden={shown} />
+        <MediaPlaceholder
+          posterSrc={posterSrc}
+          hidden={shown || !entranceWanted}
+          loadingLabel={isVideo ? t("video.loading", "Video laden") : null}
+        />
+        {externalVideo && <ExternalVideoButton url={externalVideo} />}
         {!isVideo && src && (
           <img
             className="gl-image-sizer"
             style={{
-              // Tracker only — the GL plane renders the image (nine-ca parity)
+              // Tracker only: the GL plane renders the image
               visibility: "hidden",
               opacity: 0,
             }}
@@ -501,9 +586,13 @@ const GLImageElement = forwardRef(function GLImageElement(
             height={mediaHeight || undefined}
             crossOrigin="anonymous"
             ref={img}
-            src={src}
-            srcSet={srcSet}
-            sizes={srcSet ? GL_IMAGE_SIZES : undefined}
+            // With known dimensions the tracker needs no pixels of its own
+            // for layout, so it loads exactly the file the GL texture picked
+            // (one download, shared through the cache) instead of its own
+            // srcset choice next to the texture's.
+            src={trackerOwnsNoFile ? textureSrc || aspectPlaceholder(mediaWidth, mediaHeight) : src}
+            srcSet={trackerOwnsNoFile ? undefined : srcSet}
+            sizes={!trackerOwnsNoFile && srcSet ? GL_IMAGE_SIZES : undefined}
             alt={alt || ""}
             loading={loading}
             decoding="async"
@@ -520,7 +609,7 @@ const GLImageElement = forwardRef(function GLImageElement(
             loop
             muted
             playsInline
-            preload={nearViewport ? "auto" : "none"}
+            preload={startsInView ? "auto" : nearViewport ? "metadata" : "none"}
             style={{
               // iOS refuses to autoplay a visibility:hidden video, which
               // leaves it without a frame and the GL texture never ready.
@@ -545,10 +634,11 @@ const GLImageElement = forwardRef(function GLImageElement(
             textureSrc={textureSrc}
             posterSrc={posterSrc}
             onShown={onShown}
+            videoActive={entranceWanted || startsInView}
             imageWidth={Number(mediaWidth) || 0}
             imageHeight={Number(mediaHeight) || 0}
             {...props}
-            onReady={onTextureReady}
+            onReady={onGlReady}
           />
         </Suspense>
       </UseCanvas>}

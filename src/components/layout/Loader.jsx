@@ -100,7 +100,9 @@ export default function Loader() {
     // Only a safety net for a request that never finishes; the loader
     // normally leaves as soon as the page is ready.
     waitForPageReady({
-      timeout: 15000,
+      timeout: 8000,
+      documentWait: 3000,
+      glWait: 4000,
       signal: controller.signal,
       onProgress: (value) => writeDisplayProgress(value * 100),
     }).then(async () => {

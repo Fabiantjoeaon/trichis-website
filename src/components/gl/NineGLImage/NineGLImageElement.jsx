@@ -16,10 +16,12 @@ import { srcSetAttr } from "@/lib/normalize";
 import { useCanvasStore } from "@/lib/gl/canvasStore";
 import UseCanvas from "../UseCanvas";
 import { trackVisibleMedia, markMediaReady } from "@/lib/load-readiness";
+import { isReallyVisible } from "@/lib/page-ready";
 import BorderedIcon from "@/components/ui/BorderedIcon";
 import emitter from "@/lib/emitter";
 import { VIDEO_PLAYER_PLAY } from "@/lib/constants";
 import { t } from "@/lib/i18n";
+import SplitText from "@/components/ui/SplitText";
 
 const GLImageScene = lazy(() => import("./GLImageScene"));
 
@@ -141,6 +143,8 @@ function useTextureSrc(boxRef, imgRef, { candidates, fallback, enabled, mediaWid
 // the texture is there in time, so nothing shows ahead of the reveal; the
 // short delay keeps it from flashing on a fast load.
 function MediaPlaceholder({ posterSrc, hidden, loadingLabel }) {
+  // Videos: no block or poster, only the loading text (see VideoLoadingLabel).
+  if (loadingLabel) return <VideoLoadingLabel text={loadingLabel} visible={!hidden} />;
   return (
     <span
       className="gl-media-placeholder"
@@ -164,12 +168,35 @@ function MediaPlaceholder({ posterSrc, hidden, loadingLabel }) {
           style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }}
         />
       )}
-      {loadingLabel && (
-        <span className="media-loading">
-          <span className="media-loading__label">{loadingLabel}</span>
-          <span className="media-loading__dots" aria-hidden="true"><i /><i /><i /></span>
-        </span>
-      )}
+    </span>
+  );
+}
+
+/**
+ * "Video laden" while a video that should be animating in cannot play yet.
+ * Same line-reveal as the rest of the site's copy: it rises in after a short
+ * delay (so a fast load never shows it) and drops out as the video animates
+ * in on the same spot.
+ */
+function VideoLoadingLabel({ text, visible }) {
+  const label = useRef(null);
+  const shownOnce = useRef(false);
+  useEffect(() => {
+    if (visible) {
+      const id = setTimeout(() => {
+        shownOnce.current = true;
+        label.current?.animateIn?.();
+      }, 350);
+      return () => clearTimeout(id);
+    }
+    if (shownOnce.current) label.current?.animateOut?.();
+    return undefined;
+  }, [visible]);
+  return (
+    <span className="media-loading" aria-hidden="true">
+      <SplitText ref={label} tag="span" className="media-loading__label">
+        {text}
+      </SplitText>
     </span>
   );
 }
@@ -402,6 +429,7 @@ const GLImageElement = forwardRef(function GLImageElement(
     candidates,
     posterSrc,
     externalVideo = null,
+    loadingLabel = true,
     ...props
   },
   ref,
@@ -512,6 +540,7 @@ const GLImageElement = forwardRef(function GLImageElement(
     if (!box || !src) return;
     const r = box.getBoundingClientRect();
     if (!r.width || !r.height || r.bottom <= 0 || r.top >= window.innerHeight) return;
+    if (!isReallyVisible(box)) return;
     setStartsInView(true);
     // Videos load in the background and show their own loader, so the
     // page reveal never waits for one.
@@ -571,7 +600,7 @@ const GLImageElement = forwardRef(function GLImageElement(
         <MediaPlaceholder
           posterSrc={posterSrc}
           hidden={shown || !entranceWanted}
-          loadingLabel={isVideo ? t("video.loading", "Video laden") : null}
+          loadingLabel={isVideo && loadingLabel ? t("video.loading", "Video laden") : null}
         />
         {externalVideo && <ExternalVideoButton url={externalVideo} />}
         {!isVideo && src && (

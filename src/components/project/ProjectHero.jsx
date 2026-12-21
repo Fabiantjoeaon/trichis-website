@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { t } from "@/lib/i18n";
 import NineGLImageElement from "@/components/gl/NineGLImage/NineGLImageElement";
 import emitter from "@/lib/emitter";
 import usePageEnter from "@/hooks/usePageEnter";
@@ -53,15 +52,7 @@ export default function ProjectHero({
 
   return (
     <section className="project-hero">
-      {isVideo ? (
-        // A video header loads in the background after the page is shown.
-        <span className={`media-loading project-hero__loading${isLoading ? " visible" : ""}`}>
-          <span className="media-loading__label">{t("video.loading", "Video laden")}</span>
-          <span className="media-loading__dots" aria-hidden="true"><i /><i /><i /></span>
-        </span>
-      ) : (
-        <div className={`project-hero__spinner${isLoading ? " visible" : ""}`} />
-      )}
+      <div className={`project-hero__spinner${isLoading ? " visible" : ""}`} />
       <NineGLImageElement
         ref={glImage}
         className="project-hero__gl"
@@ -73,6 +64,7 @@ export default function ProjectHero({
         animateOnScroll={false}
         useHover={false}
         darken={0.2}
+        loadingLabel={false}
         externalVideo={isVideo ? activeAsset?.externalVideo : null}
         onTextureReady={() => {
           textureReadyRef.current = true;

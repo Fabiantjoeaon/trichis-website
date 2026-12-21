@@ -193,7 +193,9 @@ function useAstroNavigation() {
 
       // Keep the cover until the new page's visible content is ready, then
       // measure on settled frames instead of holding for a fixed delay.
-      await waitForPageReady({ timeout: 6000, signal: readiness.signal });
+      // Page transitions: the next page is usually cached by now; keep the
+      // cover short and let anything slow load in behind the reveal.
+      await waitForPageReady({ timeout: 2500, documentWait: 0, glWait: 1500, signal: readiness.signal });
       await waitForLayout();
       if (currentId !== navigationId) return;
 

@@ -1482,72 +1482,32 @@ a.bordered-icon-link {
   font-weight: 600;
 }
 
-/* ── Video loading label (GL placeholder, home hero) ──
-   A small pill in the house style, centred on the media while a video is not
-   playable yet; the media then animates in over it. */
+/* ── "Video laden" on a video that cannot play yet ──
+   Plain copy in the site's type, no box behind it; it line-reveals in and
+   out (SplitText) while the video animates in on the same spot. */
 .media-loading {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
+  inset: 0;
   z-index: 1;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 14rem;
-  padding: 16rem 28rem;
-  border-radius: 999px;
-  background: var(--color-background);
-  color: var(--color-text);
-  font-size: max(13px, 26rem);
-  line-height: 1;
-  white-space: nowrap;
+  justify-content: center;
   pointer-events: none;
 }
 
-.media-loading__dots {
-  display: inline-flex;
-  gap: 6rem;
+.media-loading__label {
+  font-family: "SG Grotesk", sans-serif;
+  font-size: 40rem;
+  line-height: 1.2;
+  font-weight: 300;
+  color: var(--color-text);
+  white-space: nowrap;
 }
 
-.media-loading__dots i {
-  width: max(4px, 8rem);
-  height: max(4px, 8rem);
-  border-radius: 50%;
-  background: currentColor;
-  animation: media-loading-dot 1.2s ease-in-out infinite;
-}
-
-.media-loading__dots i:nth-child(2) { animation-delay: 0.15s; }
-.media-loading__dots i:nth-child(3) { animation-delay: 0.3s; }
-
-@keyframes media-loading-dot {
-  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
-  40% { opacity: 1; transform: translateY(-30%); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .media-loading__dots i { animation: none; opacity: 0.6; }
-}
-
-/* Project hero with a video: label instead of the spinner. */
-.project-hero__loading {
-  z-index: 3;
-  opacity: 0;
-  transition: opacity 0.4s ease;
-}
-
-.project-hero__loading.visible {
-  opacity: 1;
-  transition-delay: 0.3s;
-}
-
-/* Home hero: label until the video plays, then it fades as the video scales in. */
-.home-hero__loading {
-  transition: opacity 0.4s ease;
-}
-
-.home-hero.is-media-ready .home-hero__loading {
-  opacity: 0;
+@media (max-width: 711px) {
+  .media-loading__label {
+    font-size: 48rem;
+  }
 }
 
 /* ── "Speel video" on clips with a full version on Vimeo / YouTube ──

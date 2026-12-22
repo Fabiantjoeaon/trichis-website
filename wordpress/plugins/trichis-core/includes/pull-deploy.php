@@ -202,6 +202,16 @@ function trichis_pull_deploy($force = false) {
         $removed  = 0;
         foreach (array_diff($previous, $files) as $rel) {
             if (trichis_pull_is_protected($rel)) continue;
+            // Scripts and styles have a content hash in their name, so old and
+            // new ones live side by side. Keep replaced ones for two weeks:
+            // visitors with the previous page still open (or a restored phone
+            // tab) keep a working site. Every deploy rewrites the files it
+            // contains, so the file time is the last deploy that used it.
+            $age = time() - (int) @filemtime($docroot . '/' . $rel);
+            if (strpos($rel, '_astro/') === 0 && $age < 14 * DAY_IN_SECONDS) {
+                $files[] = $rel;
+                continue;
+            }
             if (@unlink($docroot . '/' . $rel)) $removed++;
             // Tidy up folders that became empty.
             $dir = dirname($docroot . '/' . $rel);

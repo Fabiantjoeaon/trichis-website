@@ -1,14 +1,14 @@
 import { useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useTracker } from "@/lib/gl/useTracker";
 
 /**
  * Positions children over a tracked DOM element while scrolling.
  * Drop-in replacement for r3f-scroll-rig ScrollScene (no scissor).
  *
- * Like nine-ca's scroll-rig: the element rect is measured on resize/reflow
- * and the per-frame position derives from the Lenis scroll value, so GL stays
- * in sync with what Lenis paints without forcing layout every frame.
+ * The position is read from the live DOM on every drawn frame (useTracker
+ * update), so a plane cannot drift from its element; only the plane's size is
+ * cached and measured on resize/reflow.
  */
 export default function ScrollScene({
   track,
@@ -20,10 +20,12 @@ export default function ScrollScene({
   ...props
 }) {
   const contentRef = useRef();
+  const canvas = useThree((s) => s.gl.domElement);
   const { scale, position, bounds, scrollState, inViewport, update } =
     useTracker(track, {
       rootMargin: inViewportMargin,
       autoUpdate: false,
+      canvas,
     });
 
   useFrame(() => {

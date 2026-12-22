@@ -71,6 +71,45 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url).href;
       type="font/woff2"
       crossorigin
     />
+    <script is:inline>
+      // A tab restored after a deploy can hold HTML that points at scripts
+      // which no longer exist. Fetch the current page once instead of
+      // leaving a half-working one.
+      (function () {
+        function recover() {
+          try {
+            var last = Number(sessionStorage.getItem("trichis:recovered") || 0);
+            if (Date.now() - last < 60000) return;
+            sessionStorage.setItem("trichis:recovered", String(Date.now()));
+          } catch (e) {
+            return;
+          }
+          location.reload();
+        }
+        window.addEventListener("vite:preloadError", recover);
+        window.addEventListener("unhandledrejection", function (e) {
+          var m = String((e.reason && e.reason.message) || "");
+          if (/dynamically imported module|Importing a module script failed|module script/i.test(m)) recover();
+        });
+        window.addEventListener("error", function (e) {
+          var t = e.target;
+          var url = t && (t.src || t.href);
+          if (url && String(url).indexOf("/_astro/") > -1) recover();
+        }, true);
+        // Astro only logs a missing component script, so look for it: a
+        // component that never started and whose script is a 404.
+        window.addEventListener("load", function () {
+          setTimeout(function () {
+            var island = document.querySelector('astro-island[client="load"][ssr]');
+            var url = island && island.getAttribute("component-url");
+            if (!url) return;
+            fetch(url, { method: "HEAD", cache: "no-store" }).then(function (r) {
+              if (r.status === 404) recover();
+            }).catch(function () {});
+          }, 1500);
+        });
+      })();
+    </script>
     <ClientRouter fallback="swap" />
     <slot name="head" />
   </head>

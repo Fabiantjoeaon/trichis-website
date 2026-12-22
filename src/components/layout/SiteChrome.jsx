@@ -27,21 +27,22 @@ const THEME_KEY = "trichis:theme";
 // Matches --theme-transition-duration in global.css
 const THEME_TRANSITION_MS = 600;
 
+// Store the viewport size (--vh, breakpoints) when it differs from what we have.
+function syncViewport() {
+  const { windowSize, setWindowSize, lenis } = useGlobalStore.getState();
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  if (windowSize.width === width && windowSize.height === height) return;
+  setWindowSize(width, height);
+  document.documentElement.style.setProperty("--vh", `${height * 0.01}px`);
+  lenis?.resize?.();
+}
+
 function useViewport() {
   useEffect(() => {
-    const setSize = () => {
-      useGlobalStore
-        .getState()
-        .setWindowSize(window.innerWidth, window.innerHeight);
-      document.documentElement.style.setProperty(
-        "--vh",
-        `${window.innerHeight * 0.01}px`,
-      );
-      useGlobalStore.getState().lenis?.resize?.();
-    };
-    setSize();
-    window.addEventListener("resize", setSize);
-    return () => window.removeEventListener("resize", setSize);
+    syncViewport();
+    window.addEventListener("resize", syncViewport);
+    return () => window.removeEventListener("resize", syncViewport);
   }, []);
 }
 
@@ -58,6 +59,8 @@ function useLenis() {
     // Scroll first, then draw the GL canvas in the same tick so tracked
     // planes always use this frame's scroll (Canvas.jsx: SyncWithLenisTicker).
     const raf = (time) => {
+      // iOS can correct a wrong first innerHeight without a resize event.
+      syncViewport();
       lenis.raf(time * 1000);
       // R3F's advance() takes SECONDS with frameloop="never" (it sets
       // clock.elapsedTime to it and derives delta from it). Milliseconds made

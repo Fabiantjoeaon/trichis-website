@@ -3,11 +3,12 @@ import { useGlobalStore } from "@/stores/global";
 import { useCanvasStore } from "./canvasStore";
 import { map } from "@/lib/math";
 
-function updateBounds(bounds, rect, scrollY, scrollX, size) {
-  bounds.top = rect.top - scrollY;
-  bounds.bottom = rect.bottom - scrollY;
-  bounds.left = rect.left - scrollX;
-  bounds.right = rect.right - scrollX;
+// `rect` relative to the canvas, whose top left corner is at (left, top).
+function updateBounds(bounds, rect, top, left, size) {
+  bounds.top = rect.top - top;
+  bounds.bottom = rect.bottom - top;
+  bounds.left = rect.left - left;
+  bounds.right = rect.right - left;
   bounds.width = rect.width;
   bounds.height = rect.height;
   bounds.x = bounds.left + rect.width * 0.5 - size.width * 0.5;
@@ -19,7 +20,7 @@ function updateBounds(bounds, rect, scrollY, scrollX, size) {
  * Scroll-synced DOM tracker (scroll-rig useTracker pattern, without the package).
  * Positions are in viewport units (pixels × scaleMultiplier).
  */
-export function useTracker(track, { autoUpdate = true, rootMargin = "0px" } = {}) {
+export function useTracker(track, { autoUpdate = true, rootMargin = "0px", canvas = null } = {}) {
   const windowSize = useGlobalStore((s) => s.windowSize);
   const lenis = useGlobalStore((s) => s.lenis);
   const scaleMultiplier = useCanvasStore((s) => s.scaleMultiplier);
@@ -58,17 +59,6 @@ export function useTracker(track, { autoUpdate = true, rootMargin = "0px" } = {}
     viewport: -1,
   }).current;
 
-  const getScroll = useCallback(
-    // Always the scroll the browser actually applied, which is what the DOM
-    // is painted at. Lenis' own value is not: on iOS the page also scrolls
-    // natively during a swipe, Lenis keeps lerping behind it, and planes that
-    // followed lenis.scroll drifted up to ~20px from their DOM element. On
-    // desktop Lenis writes its value to the window (scrollTo) in the same
-    // tick, before the GL frame is drawn (SiteChrome raf), so both agree.
-    () => ({ scrollY: window.scrollY, scrollX: window.scrollX }),
-    [],
-  );
-
   const measure = useCallback(() => {
     const el = track?.current;
     if (!el) return;
@@ -94,20 +84,26 @@ export function useTracker(track, { autoUpdate = true, rootMargin = "0px" } = {}
         ? prev
         : { x: nextX, y: nextY, z: 1 },
     );
-  }, [track, scaleMultiplier, getScroll]);
+  }, [track, scaleMultiplier]);
 
   const update = useCallback(
     ({ onlyUpdateInViewport = false } = {}) => {
-      if (!track?.current) return;
+      const el = track?.current;
+      if (!el) return;
       if (onlyUpdateInViewport && !scrollState.inViewport) return;
 
-      const size = {
-        width: windowSize.width || window.innerWidth,
-        height: windowSize.height || window.innerHeight,
-      };
-      const { scrollY, scrollX } = getScroll();
-
-      updateBounds(bounds, rect, scrollY, scrollX, size);
+      // Read where the element and the canvas are right now, and place the
+      // plane by the distance between the two. No cached page offset, scroll
+      // value or window.innerHeight: iOS can report a wrong innerHeight on
+      // the first load of a tab (toolbars still settling) without a resize
+      // event afterwards, which left every plane offset until a reload.
+      const r = el.getBoundingClientRect();
+      const c = canvas?.getBoundingClientRect();
+      const size = c?.height
+        ? { top: c.top, left: c.left, width: c.width, height: c.height }
+        : { top: 0, left: 0, width: window.innerWidth, height: window.innerHeight };
+      // A collapsed frame (display: none, page swap) keeps the last position.
+      if (r.width && r.height) updateBounds(bounds, r, size.top, size.left, size);
       position.x = bounds.x * scaleMultiplier;
       position.y = -bounds.y * scaleMultiplier;
 
@@ -122,7 +118,7 @@ export function useTracker(track, { autoUpdate = true, rootMargin = "0px" } = {}
       scrollState.visibility = map(pxInside, 0, bounds.height, 0, 1);
       scrollState.viewport = map(pxInside, 0, size.height, 0, 1);
     },
-    [track, windowSize, scaleMultiplier, getScroll],
+    [track, canvas, scaleMultiplier],
   );
 
   // nine-ca remasures in useLayoutEffect so GL scale matches the post-resize
